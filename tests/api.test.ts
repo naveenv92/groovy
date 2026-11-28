@@ -271,3 +271,22 @@ test('unfinished native playback can resume in a separate browser session',async
     assert.equal(resumed?.episode.id,'native-episode');assert.equal(resumed?.position,23);
   }finally{sqlite.close();}
 });
+
+test('unfollowing an unavailable feed avoids publisher requests and preserves listening history',async()=>{
+  const {request,sqlite}=await setup();const originalFetch=globalThis.fetch;
+  try{
+    const login=await request('login','POST',{password:'alice'.repeat(10)});
+    const auth=login.headers.get('set-cookie')!.split(';')[0];
+    const url='https://example.org/gone.xml';
+    for(const user of ['alice','bob'])sqlite.prepare('INSERT INTO subscriptions VALUES(?,?,?,?,?)').run(user,url,'Gone podcast','Publisher','');
+    const playback={episode:{id:'gone-episode',title:'Episode',audio:'https://example.org/audio.mp3',artwork:'',duration:120,description:'',date:''},podcast:{url,title:'Gone podcast',author:'Publisher',artwork:''}};
+    assert.equal((await request('progress','PUT',{id:'gone-episode',position:42,completed:false,playback},auth)).status,200);
+    let publisherRequests=0;
+    globalThis.fetch=async()=>{publisherRequests++;throw new Error('Unavailable publisher must not be contacted to unfollow');};
+    assert.equal((await request('subscriptions','DELETE',{url},auth)).status,200);
+    const me=await (await request('me','GET',undefined,auth)).json() as any;
+    assert.equal(publisherRequests,0);assert.deepEqual(me.subscriptions,[]);
+    assert.equal(me.progress['gone-episode'],42);assert.equal(me.history[0].episode.id,'gone-episode');
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM subscriptions WHERE user_id=?').get('bob')!.count,1);
+  }finally{globalThis.fetch=originalFetch;sqlite.close();}
+});
