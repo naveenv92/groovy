@@ -250,3 +250,44 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 @media(max-width:760px){.sidebar{position:sticky;top:0;bottom:auto;z-index:5}}
 /* Keep viewport-fixed controls steady during desktop scroll-edge gestures. */
 @media(min-width:761px){html:not(.native-ios){overscroll-behavior-y:none}}
+
+.brand-row{display:contents}
+.mobile-settings,.nav-indicator,.compact-next{display:none}
+@media(max-width:760px){
+  :root{--mobile-nav-height:76px;--mobile-player-height:80px}
+  .app{padding-bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px) + 20px)}
+  .app.has-player{padding-bottom:calc(var(--mobile-nav-height) + var(--mobile-player-height) + env(safe-area-inset-bottom,0px) + 30px)}
+  .sidebar,html.native-ios .sidebar{height:calc(56px + env(safe-area-inset-top,0px));margin:0 8px;padding:0 16px;border:0;border-radius:0 0 18px 18px}
+  .brand-row{display:flex;align-items:center;justify-content:space-between;height:100%;padding-top:env(safe-area-inset-top,0px)}
+  .sidebar .brand{font-size:30px;line-height:1;margin:0;padding:0;border:0;transition:transform 140ms ease}
+  .sidebar .brand:active{transform:scale(.97)}
+  .sidebar .mobile-settings{display:grid;width:36px;height:36px;box-shadow:none;background:transparent;border-color:#f6cc7260;color:var(--cream)}
+  .workspace>.topbar{display:none}
+  .content{padding:20px 18px 24px}
+  .page-heading{margin-bottom:20px;align-items:center}
+  .page-heading h1{font-size:34px;margin:0}
+  .page-heading>.primary{margin-top:0}
+  .sidebar nav{position:fixed;left:8px;right:8px;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;height:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px));padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#103e32;border-radius:20px 20px 0 0;box-shadow:0 -2px 10px #103e3215}
+  .sidebar nav button{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:8px;min-width:0;padding:5px 0 0;border:0;border-radius:12px;background:transparent;color:var(--cream);font-size:12px;line-height:18px;transition:transform 140ms ease,color 180ms ease;-webkit-tap-highlight-color:transparent}
+  .sidebar nav button svg{width:26px;height:26px;flex-shrink:0}
+  .sidebar nav button.active{background:transparent;color:var(--gold);box-shadow:none}
+  .sidebar nav button.active>svg{color:var(--green)}
+  .sidebar nav button:active:not(:disabled){transform:scale(.95)}
+  .nav-indicator{position:absolute;display:block;left:12px;top:8px;width:calc((100% - 24px)/3);height:36px;transform:translateX(calc(var(--tab-index)*100%));transition:transform 320ms cubic-bezier(.22,1,.36,1);pointer-events:none}
+  .nav-indicator::before{content:"";display:block;width:56px;height:36px;margin:auto;border-radius:22px;background:var(--gold)}
+  .player:not(.player-expanded){display:flex;align-items:center;gap:10px;left:12px;right:12px;bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px) + 10px);min-height:var(--mobile-player-height);padding:10px 12px;border-width:3px;border-radius:22px;box-shadow:0 3px 8px #482b1b25}
+  .player:not(.player-expanded) .now-playing{flex:1;min-width:0;width:auto;gap:10px;margin:0}
+  .player:not(.player-expanded) .now-playing>.art{width:44px;height:44px;border-radius:9px;flex-shrink:0}
+  .player:not(.player-expanded) .now-playing>div:last-child{min-width:0}
+  .player:not(.player-expanded) .now-playing strong{font-size:14px;line-height:1.35}
+  .player:not(.player-expanded) .now-playing span{font-size:12px;margin-top:3px}
+  .player:not(.player-expanded) .player-center{display:contents}
+  .player:not(.player-expanded) .transport{display:flex;gap:4px;position:static;flex-shrink:0}
+  .player:not(.player-expanded) .main-play{width:44px;height:44px;border:0;box-shadow:none;background:var(--orange);transition:transform 140ms ease}
+  .player:not(.player-expanded) .main-play:active:not(:disabled){transform:scale(.94)}
+  .player:not(.player-expanded) .skip:first-child,.player:not(.player-expanded) .timeline,.player:not(.player-expanded) .player-settings,.player:not(.player-expanded) .buffering{display:none}
+  .player:not(.player-expanded) .skip{width:40px;height:44px;padding:0;border:0;box-shadow:none;background:transparent}
+  .player:not(.player-expanded) .skip>svg,.player:not(.player-expanded) .skip small{display:none}
+  .player:not(.player-expanded) .compact-next{display:contents}
+  .player:not(.player-expanded) .compact-next svg{width:25px;height:25px}
+}
