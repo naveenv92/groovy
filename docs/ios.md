@@ -40,3 +40,11 @@ xcodebuild -project ios/App/App.xcodeproj -scheme Groovy \
 On the real phone, verify login, settings (including podcast speed overrides), play/pause, scrubbing, replay, completion, mark played/unplayed, and progress after relaunch. Verify screen lock, ten minutes of background playback, incoming calls, manual pause during interruptions, Bluetooth disconnect/reconnect, and network loss/recovery. Sign out and sign into another account to check isolation.
 
 In the Rivian, verify steering-wheel play/pause and skip, lock-screen controls, title/artwork changes across episodes, and reconnection while paused and playing. Simulator tests cannot establish Bluetooth interoperability.
+
+## Refresh development signing on device builds
+
+The shared **Groovy** scheme has a Build pre-action that runs `scripts/refresh-provisioning.py`. When you use Cmd+R with a physical iPhone and automatic signing, it removes cached development profiles whose app identifier is exactly `com.naveenv92.groovy` and whose team matches the App target. Both current and older Xcode cache locations are checked. Simulator, unsigned, and manually signed builds skip this step; unrelated apps, teams, wildcard profiles, and distribution profiles are left alone.
+
+Automatic signing can then request a profile again. This removes the local cache; Apple controls profile issuance and expiration, so a fresh seven-day validity window must be confirmed from the resulting profile. The Mac needs internet access for provisioning. Use the **Groovy** scheme for this behavior; another scheme will not run its pre-action.
+
+The cleanup is automatic on future device builds; it does not delete the installed app or signing certificates. Check the scheme's "Refresh Groovy development provisioning" action log if Xcode reports a signing issue. Run the isolated cleanup tests with `python3 -B -m unittest discover -s tests -p provisioning_test.py`.
