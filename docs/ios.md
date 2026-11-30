@@ -41,10 +41,12 @@ On the real phone, verify login, settings (including podcast speed overrides), p
 
 In the Rivian, verify steering-wheel play/pause and skip, lock-screen controls, title/artwork changes across episodes, and reconnection while paused and playing. Simulator tests cannot establish Bluetooth interoperability.
 
-## Refresh development signing on device builds
+## Refresh development signing
 
-The shared **Groovy** scheme has a Build pre-action that runs `scripts/refresh-provisioning.py`. When you use Cmd+R with a physical iPhone and automatic signing, it removes cached development profiles whose app identifier is exactly `com.naveenv92.groovy` and whose team matches the App target. Both current and older Xcode cache locations are checked. Simulator, unsigned, and manually signed builds skip this step; unrelated apps, teams, wildcard profiles, and distribution profiles are left alone.
+Quit Xcode completely, then run `npm run ios:refresh-signing`. The command removes only Groovy's matching cached development profiles and reopens the project. Select your iPhone and press Cmd+R with automatic signing enabled and internet available. Apple controls profile issuance and expiration; confirm the new expiration date if needed.
 
-Automatic signing can then request a profile again. This removes the local cache; Apple controls profile issuance and expiration, so a fresh seven-day validity window must be confirmed from the resulting profile. The Mac needs internet access for provisioning. Use the **Groovy** scheme for this behavior; another scheme will not run its pre-action.
+Cleanup must happen before opening Xcode: a scheme pre-build action is too late because Xcode can already have selected the profile as a build input. The script refuses to run while Xcode is open and reads the App target's Debug signing settings directly without launching Xcode. Both current and older profile caches are checked. Other apps, teams, wildcard profiles, and distribution profiles are preserved; the installed app and certificates are never removed.
 
-The cleanup is automatic on future device builds; it does not delete the installed app or signing certificates. Check the scheme's "Refresh Groovy development provisioning" action log if Xcode reports a signing issue. Run the isolated cleanup tests with `python3 -B -m unittest discover -s tests -p provisioning_test.py`.
+If you see a missing provisioning-profile build input after an older version's pre-action ran, quit Xcode, run the refresh command, then use Product → Clean Build Folder (Shift+Cmd+K) and build again. Do not delete Groovy from your phone.
+
+Run the isolated cleanup tests with `python3 -B -m unittest discover -s tests -p provisioning_test.py`.

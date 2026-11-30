@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Remove only Groovy's development profile before an automatically signed device build."""
-import os
+"""Remove only Groovy's development profile while Xcode is closed."""
+import json
 from pathlib import Path
 import plistlib
 import subprocess
@@ -23,16 +23,26 @@ def matches(profile, bundle_id, team_id):
 
 
 def main():
-    if (os.environ.get('PLATFORM_NAME') != 'iphoneos'
-            or os.environ.get('CODE_SIGNING_ALLOWED') == 'NO'
-            or os.environ.get('CODE_SIGN_STYLE') != 'Automatic'):
-        print('Groovy provisioning: skipped (not an automatically signed device build).')
-        return 0
-    bundle_id = os.environ.get('PRODUCT_BUNDLE_IDENTIFIER', '')
-    team_id = os.environ.get('DEVELOPMENT_TEAM', '')
-    if bundle_id != 'com.naveenv92.groovy' or not team_id:
-        print('Groovy provisioning: skipped (missing or unexpected app signing settings).')
-        return 0
+    for process in ['Xcode', 'xcodebuild']:
+        running = subprocess.run(['/usr/bin/pgrep', '-x', process], capture_output=True)
+        if running.returncode != 1:
+            print('Quit Xcode and stop active xcodebuild commands before refreshing profiles; a build may already have selected one.', file=sys.stderr)
+            return 1
+    project = Path(__file__).resolve().parents[1] / 'ios/App/App.xcodeproj/project.pbxproj'
+    try:
+        decoded = subprocess.run(['/usr/bin/plutil', '-convert', 'json', '-o', '-', str(project)],
+                                 capture_output=True, check=True)
+        objects = json.loads(decoded.stdout)['objects']
+        target = next(value for value in objects.values() if value.get('isa') == 'PBXNativeTarget' and value.get('name') == 'App')
+        configs = objects[target['buildConfigurationList']]['buildConfigurations']
+        settings = next(objects[key]['buildSettings'] for key in configs if objects[key]['name'] == 'Debug')
+        bundle_id = settings.get('PRODUCT_BUNDLE_IDENTIFIER', '')
+        team_id = settings.get('DEVELOPMENT_TEAM', '')
+        if bundle_id != 'com.naveenv92.groovy' or not team_id or settings.get('CODE_SIGN_STYLE') != 'Automatic':
+            raise ValueError('Unexpected signing settings')
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError, StopIteration):
+        print('Could not read Groovy automatic signing settings; no profiles removed.', file=sys.stderr)
+        return 1
     removed = 0
     roots = [Path.home() / 'Library/MobileDevice/Provisioning Profiles',
              Path.home() / 'Library/Developer/Xcode/UserData/Provisioning Profiles']

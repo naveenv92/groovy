@@ -12,7 +12,8 @@
     "deploy": "npm run build && wrangler deploy",
     "ios:sync": "npm run build && cap sync ios",
     "ios:open": "cap open ios",
-    "test:native-progress": "cat ios/App/App/ProgressOutbox.swift tests/native-progress.swift | swift -"
+    "test:native-progress": "cat ios/App/App/ProgressOutbox.swift tests/native-progress.swift | swift -",
+    "ios:refresh-signing": "python3 scripts/refresh-provisioning.py && npm run ios:open"
   },
   "license": "ISC",
   "type": "module",
