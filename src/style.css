@@ -246,3 +246,5 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .feed-recovery .feed-hero p[role="alert"]{margin-top:16px}
 .feed-recovery-actions{display:flex;flex-wrap:wrap;gap:12px}
 @media(max-width:760px){.sidebar{position:sticky;top:0;bottom:auto;z-index:5}}
+/* Keep viewport-fixed controls steady during desktop scroll-edge gestures. */
+@media(min-width:761px){html:not(.native-ios){overscroll-behavior-y:none}}
