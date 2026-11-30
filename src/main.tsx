@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Account, Episode, Feed, Podcast, Settings, Playback, ListeningHistory } from './types';
@@ -119,6 +119,9 @@ function App() {
   },[]);
   async function action(work:()=>Promise<void>) { setBusy(true);setError('');try {await work();}catch(e){setError((e as Error).message);}finally{setBusy(false);} }
   async function refresh() { setAccount(await api<Account>('me')); }
+  useLayoutEffect(()=>{
+    if(feed)window.scrollTo(0,0);
+  },[feed]);
   async function openFeed(podcast:Podcast) {
     const request=++feedRequest.current;setBusy(true);setError('');setFailedFeed(null);setFeed(null);setSelectedEpisode(null);
     try { const result=await api<Feed>(`feed?url=${encodeURIComponent(podcast.url)}`);if(request===feedRequest.current){setFeed(result);setSelectedEpisode(null);setOldestFirst(false);setVisibleEpisodes(50);setEpisodeQuery('');setAppliedEpisodeQuery('');setDescriptionExpanded(false);} }
