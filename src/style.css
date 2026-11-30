@@ -283,7 +283,7 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
   .player:not(.player-expanded) .now-playing span{font-size:12px;margin-top:3px}
   .player:not(.player-expanded) .player-center{display:contents}
   .player:not(.player-expanded) .transport{display:flex;gap:4px;position:static;flex-shrink:0}
-  .player:not(.player-expanded) .main-play{width:44px;height:44px;border:2px solid #d78e37;box-shadow:none;background:var(--orange);transition:transform 140ms ease}
+  .player:not(.player-expanded) .main-play{width:44px;height:44px;transition:transform 140ms ease}
   .player:not(.player-expanded) .main-play:active:not(:disabled){transform:scale(.94)}
   .player:not(.player-expanded) .skip,.player:not(.player-expanded) .timeline,.player:not(.player-expanded) .player-settings,.player:not(.player-expanded) .buffering{display:none}
   .player:not(.player-expanded) .compact-expand{display:grid;place-items:center;width:44px;height:44px;padding:8px;color:var(--green);border:0;background:transparent;transition:transform 140ms ease}
