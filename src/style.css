@@ -330,3 +330,11 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .roller-value:not(.is-selected){opacity:.7;transform:scale(.88)}
 .roller-value.is-selected{color:var(--green)}
 .roller-value span{font-family:'DM Sans',sans-serif;font-size:10px;font-weight:500}
+
+/* Back navigation moves only page content; the header, tabs and player stay put. */
+.navigating-back .content{view-transition-name:back-page}
+::view-transition-group(back-page){animation-duration:520ms;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+::view-transition-old(back-page){animation:back-page-out 520ms cubic-bezier(.22,1,.36,1) both;mix-blend-mode:normal;z-index:2}
+::view-transition-new(back-page){animation:back-page-in 520ms cubic-bezier(.22,1,.36,1) both;mix-blend-mode:normal}
+@keyframes back-page-out{to{transform:translateX(100%);opacity:0}}
+@keyframes back-page-in{from{transform:translateX(-12%);opacity:0}to{transform:translateX(0);opacity:1}}
