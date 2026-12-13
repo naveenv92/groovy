@@ -2,6 +2,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const nativeIOS = Capacitor.getPlatform() === 'ios';
 export const nativeBridge = registerPlugin<{
+  setBackEnabled(options:{enabled:boolean}):Promise<void>;
+  addListener(name:'back',listener:()=>void):Promise<{remove():Promise<void>}>;
   addListener(name:'foreground',listener:()=>void):Promise<{remove():Promise<void>}>;
   addListener(name:'progressSyncError',listener:(event:{message:string})=>void):Promise<{remove():Promise<void>}>;
   pendingProgress():Promise<{count:number}>;

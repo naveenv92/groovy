@@ -1,16 +1,44 @@
 import Foundation
 import Capacitor
 import Security
+import UIKit
 
 final class GroovyViewController: CAPBridgeViewController {
-    override func capacitorDidLoad() { bridge?.registerPluginInstance(GroovyPlugin()) }
+    override func capacitorDidLoad() {
+        let plugin=GroovyPlugin()
+        let gesture=UIScreenEdgePanGestureRecognizer(target:plugin,action:#selector(GroovyPlugin.swipeBack(_:)))
+        gesture.edges = .left
+        gesture.maximumNumberOfTouches=1
+        gesture.isEnabled=false
+        gesture.delegate=plugin
+        view.addGestureRecognizer(gesture)
+        plugin.backGesture=gesture
+        bridge?.registerPluginInstance(plugin)
+    }
 }
 
 @objc(GroovyPlugin)
-final class GroovyPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionTaskDelegate {
+final class GroovyPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionTaskDelegate, UIGestureRecognizerDelegate {
     let identifier = "GroovyPlugin"
     let jsName = "Groovy"
-    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "command", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "pendingProgress", returnType: CAPPluginReturnPromise)].compactMap{$0}
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "setBackEnabled", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "command", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "pendingProgress", returnType: CAPPluginReturnPromise)].compactMap{$0}
+    weak var backGesture:UIScreenEdgePanGestureRecognizer?
+    @objc func setBackEnabled(_ call:CAPPluginCall) {
+        DispatchQueue.main.async {self.backGesture?.isEnabled=call.getBool("enabled") ?? false;call.resolve()}
+    }
+    static func shouldGoBack(translation:CGPoint,velocity:CGPoint,width:CGFloat)->Bool {
+        translation.x>abs(translation.y) && (translation.x>max(64,width*0.18) || (translation.x>15 && velocity.x>500))
+    }
+    func gestureRecognizerShouldBegin(_ gestureRecognizer:UIGestureRecognizer)->Bool {
+        guard let gesture=gestureRecognizer as? UIScreenEdgePanGestureRecognizer else{return false}
+        let velocity=gesture.velocity(in:gesture.view)
+        return velocity.x>abs(velocity.y)
+    }
+    @objc func swipeBack(_ gesture:UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .ended,let view=gesture.view,
+              Self.shouldGoBack(translation:gesture.translation(in:view),velocity:gesture.velocity(in:view),width:view.bounds.width) else{return}
+        notifyListeners("back",data:[:])
+    }
     private var account:String? {get{UserDefaults.standard.string(forKey:"groovy.account")} set{UserDefaults.standard.set(newValue,forKey:"groovy.account")}}
     private lazy var outbox=ProgressOutbox(defaults:.standard,account:{[weak self] in self?.account},send:{[weak self] snapshot,completion in
         guard let self else{completion(false);return}

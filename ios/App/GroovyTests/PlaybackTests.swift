@@ -4,6 +4,17 @@ import AVFoundation
 
 @MainActor
 final class PlaybackTests:XCTestCase {
+    func testEdgeSwipeBackThresholds() {
+        func accepts(_ x:CGFloat,_ y:CGFloat=0,_ speed:CGFloat=0)->Bool {
+            GroovyPlugin.shouldGoBack(translation:CGPoint(x:x,y:y),velocity:CGPoint(x:speed,y:0),width:390)
+        }
+        XCTAssertTrue(accepts(90))
+        XCTAssertTrue(accepts(25,0,600))
+        XCTAssertFalse(accepts(30))
+        XCTAssertFalse(accepts(10,0,800))
+        XCTAssertFalse(accepts(-100))
+        XCTAssertFalse(accepts(90,120,600))
+    }
     func testExplicitPauseCancelsInterruptionResume() {
         let audio=NativeAudio.shared
         audio.interrupted=true

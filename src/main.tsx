@@ -317,6 +317,22 @@ function App() {
     document.addEventListener('keydown',key);return()=>{document.removeEventListener('keydown',key);document.body.style.overflow=overflow;(playerExpanded&&!settingsOpen?document.querySelector<HTMLButtonElement>('button.now-playing'):previous)?.focus();};
   },[settingsOpen,playerExpanded]);
   const changeView=(next:'library'|'discover'|'stats')=>{if(next==='stats')setVisibleHistory(50);feedRequest.current++;setBusy(false);setView(next);setFailedFeed(null);setFeed(null);setSelectedEpisode(null);setError('');};
+  const backEnabled=!!account&&!settingsOpen&&!playerExpanded&&!!(selectedEpisode||failedFeed||(feed&&view!=='stats'));
+  const backAction=useRef(()=>{});
+  backAction.current=()=>{
+    if(!backEnabled)return;
+    if(selectedEpisode)closeEpisode();
+    else if(failedFeed)changeView(view==='library'?'library':'discover');
+    else {feedRequest.current++;setBusy(false);setFeed(null);}
+  };
+  useEffect(()=>{
+    if(!nativeIOS)return;
+    const listener=nativeBridge.addListener('back',()=>backAction.current());
+    return()=>{void listener.then(handle=>handle.remove());};
+  },[]);
+  useEffect(()=>{
+    if(nativeIOS)void nativeBridge.setBackEnabled({enabled:backEnabled});
+  },[backEnabled]);
   useEffect(()=>{
     const element=audio.current;
     if(!nativeIOS)document.body.appendChild(element as HTMLAudioElement);

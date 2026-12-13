@@ -14,6 +14,8 @@ The app connects to `https://groovy.naveen-venkatesan.workers.dev`. It uses the 
 
 The UI is bundled, not remotely updated: after UI changes, run `npm run ios:sync` and reinstall. Swift changes require an Xcode build. No signing team or developer account is checked into the project.
 
+Swipe right from the left screen edge to go back from a podcast, episode, or unavailable-feed page. Episode details return to their episode list or listening history. The gesture is disabled on the main tabs and while settings or the full player are open.
+
 ## Playback and progress
 
 - One `AVPlayer` handles streaming, pitch-preserving speed, background audio, interruption recovery, and route disconnections. Unplugging headphones or disconnecting Bluetooth pauses playback.
@@ -37,7 +39,7 @@ xcodebuild -project ios/App/App.xcodeproj -scheme Groovy \
   CODE_SIGNING_ALLOWED=NO test
 ```
 
-On the real phone, verify login, settings (including podcast speed overrides), play/pause, scrubbing, replay, completion, mark played/unplayed, and progress after relaunch. Verify screen lock, ten minutes of background playback, incoming calls, manual pause during interruptions, Bluetooth disconnect/reconnect, and network loss/recovery. Sign out and sign into another account to check isolation.
+On the real phone, verify left-edge swipe back (including short/cancelled swipes and vertical scrolling), login, settings (including podcast speed overrides), play/pause, scrubbing, replay, completion, mark played/unplayed, and progress after relaunch. Verify screen lock, ten minutes of background playback, incoming calls, manual pause during interruptions, Bluetooth disconnect/reconnect, and network loss/recovery. Sign out and sign into another account to check isolation.
 
 In the Rivian, verify steering-wheel play/pause and skip, lock-screen controls, title/artwork changes across episodes, and reconnection while paused and playing. Simulator tests cannot establish Bluetooth interoperability.
 
