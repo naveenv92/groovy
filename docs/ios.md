@@ -14,7 +14,7 @@ The app connects to `https://groovy.naveen-venkatesan.workers.dev`. It uses the 
 
 The UI is bundled, not remotely updated: after UI changes, run `npm run ios:sync` and reinstall. Swift changes require an Xcode build. No signing team or developer account is checked into the project.
 
-Swipe right from the left screen edge to go back from a podcast, episode, or unavailable-feed page. Episode details return to their episode list or listening history. The gesture is disabled on the main tabs and while settings or the full player are open.
+Swipe right from the left screen edge to go back from a podcast, episode, or unavailable-feed page. The page follows your finger, revealing the previous page underneath; releasing a short swipe returns it to its starting position. Episode details return to their episode list or listening history. The gesture is disabled on the main tabs and while settings or the full player are open.
 
 ## Playback and progress
 

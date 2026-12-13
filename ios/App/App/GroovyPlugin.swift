@@ -23,8 +23,13 @@ final class GroovyPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionTaskDelegate, U
     let jsName = "Groovy"
     let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "setBackEnabled", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "command", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise), CAPPluginMethod(name: "pendingProgress", returnType: CAPPluginReturnPromise)].compactMap{$0}
     weak var backGesture:UIScreenEdgePanGestureRecognizer?
+    private var backEnabled=false
     @objc func setBackEnabled(_ call:CAPPluginCall) {
-        DispatchQueue.main.async {self.backGesture?.isEnabled=call.getBool("enabled") ?? false;call.resolve()}
+        DispatchQueue.main.async {
+            self.backEnabled=call.getBool("enabled") ?? false
+            if let gesture=self.backGesture,gesture.state != .began && gesture.state != .changed {gesture.isEnabled=self.backEnabled}
+            call.resolve()
+        }
     }
     static func shouldGoBack(translation:CGPoint,velocity:CGPoint,width:CGFloat)->Bool {
         translation.x>abs(translation.y) && (translation.x>max(64,width*0.18) || (translation.x>15 && velocity.x>500))
@@ -35,9 +40,17 @@ final class GroovyPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionTaskDelegate, U
         return velocity.x>abs(velocity.y)
     }
     @objc func swipeBack(_ gesture:UIScreenEdgePanGestureRecognizer) {
-        guard gesture.state == .ended,let view=gesture.view,
-              Self.shouldGoBack(translation:gesture.translation(in:view),velocity:gesture.velocity(in:view),width:view.bounds.width) else{return}
-        notifyListeners("back",data:[:])
+        guard let view=gesture.view else{return}
+        let progress=min(1,max(0,gesture.translation(in:view).x/max(1,view.bounds.width)))
+        switch gesture.state {
+        case .began: notifyListeners("backSwipe",data:["phase":"start","progress":progress])
+        case .changed: notifyListeners("backSwipe",data:["phase":"move","progress":progress])
+        case .ended,.cancelled,.failed:
+            let committed=gesture.state == .ended && Self.shouldGoBack(translation:gesture.translation(in:view),velocity:gesture.velocity(in:view),width:view.bounds.width)
+            notifyListeners("backSwipe",data:["phase":"end","progress":progress,"committed":committed])
+            gesture.isEnabled=backEnabled
+        default: break
+        }
     }
     private var account:String? {get{UserDefaults.standard.string(forKey:"groovy.account")} set{UserDefaults.standard.set(newValue,forKey:"groovy.account")}}
     private lazy var outbox=ProgressOutbox(defaults:.standard,account:{[weak self] in self?.account},send:{[weak self] snapshot,completion in

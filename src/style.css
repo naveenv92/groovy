@@ -338,3 +338,5 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 ::view-transition-new(back-page){animation:back-page-in 520ms cubic-bezier(.22,1,.36,1) both;mix-blend-mode:normal}
 @keyframes back-page-out{to{transform:translateX(100%);opacity:0}}
 @keyframes back-page-in{from{transform:translateX(-12%);opacity:0}to{transform:translateX(0);opacity:1}}
+.back-swipe-overlay{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.back-swipe-overlay>.content{background:var(--cream);will-change:transform,opacity}

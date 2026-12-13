@@ -11,6 +11,7 @@ import { seekPosition, playbackSpeed, findResume, playbackSnapshot, loadPaused }
 import { api, nativeIOS, nativeBridge } from './api';
 import { createAudioEngine } from './audio-engine';
 import { SkipRoller } from './skip-roller';
+import { beginBackSwipe } from './back-swipe';
 if(nativeIOS)document.documentElement.classList.add('native-ios');
 const clock = (seconds: number) => { const n = Math.floor(Number.isFinite(seconds) ? Math.max(0,seconds) : 0); return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`; };
 const minutes = (seconds: number) => seconds ? `${Math.round(seconds/60)} min` : '';
@@ -333,12 +334,36 @@ function App() {
     const cleanup=()=>{backAnimating.current=false;document.documentElement.classList.remove('navigating-back');};
     void transition.finished.then(cleanup,cleanup);
   }
-  const backAction=useRef(()=>{});
-  backAction.current=navigateBack;
+  const swipeSession=useRef<ReturnType<typeof beginBackSwipe>>(null);
+  const backAction=useRef((_event:{phase:'start'|'move'|'end';progress:number;committed?:boolean})=>{});
+  backAction.current=event=>{
+    if(event.phase==='start'){
+      if(!backEnabled||backAnimating.current)return;
+      const previousScroll=window.scrollY;
+      swipeSession.current=beginBackSwipe(()=>{
+        backAnimating.current=true;
+        flushSync(()=>{
+          if(selectedEpisode)closeEpisode();
+          else if(failedFeed)changeView(view==='library'?'library':'discover');
+          else {feedRequest.current++;setBusy(false);setFeed(null);}
+        });
+      },committed=>{
+        if(!committed){
+          flushSync(()=>{setView(view);setFeed(feed);setSelectedEpisode(selectedEpisode);setFailedFeed(failedFeed);});
+          window.scrollTo(0,previousScroll);
+          requestAnimationFrame(()=>window.scrollTo(0,previousScroll));
+        }
+        backAnimating.current=false;
+        swipeSession.current=null;
+      });
+    }
+    swipeSession.current?.move(event.progress);
+    if(event.phase==='end')swipeSession.current?.end(!!event.committed);
+  };
   useEffect(()=>{
     if(!nativeIOS)return;
-    const listener=nativeBridge.addListener('back',()=>backAction.current());
-    return()=>{void listener.then(handle=>handle.remove());};
+    const listener=nativeBridge.addListener('backSwipe',event=>backAction.current(event));
+    return()=>{swipeSession.current?.cancel();void listener.then(handle=>handle.remove());};
   },[]);
   useEffect(()=>{
     if(nativeIOS)void nativeBridge.setBackEnabled({enabled:backEnabled});
