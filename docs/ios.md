@@ -16,6 +16,8 @@ The UI is bundled, not remotely updated: after UI changes, run `npm run ios:sync
 
 Swipe right from the left screen edge to go back from a podcast, episode, or unavailable-feed page. The page follows your finger, revealing the previous page underneath; releasing a short swipe returns it to its starting position. Episode details return to their episode list or listening history. The gesture is disabled on the main tabs and while settings or the full player are open.
 
+In the full player, swipe down to collapse it with the existing player animation. Sliders keep their normal gestures; if the player content is scrolled, scroll back to the top before swiping to dismiss.
+
 ## Playback and progress
 
 - One `AVPlayer` handles streaming, pitch-preserving speed, background audio, interruption recovery, and route disconnections. Unplugging headphones or disconnecting Bluetooth pauses playback.

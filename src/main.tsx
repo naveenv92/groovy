@@ -12,6 +12,7 @@ import { api, nativeIOS, nativeBridge } from './api';
 import { createAudioEngine } from './audio-engine';
 import { SkipRoller } from './skip-roller';
 import { beginBackSwipe } from './back-swipe';
+import { bindPlayerSwipe } from './player-swipe';
 if(nativeIOS)document.documentElement.classList.add('native-ios');
 const clock = (seconds: number) => { const n = Math.floor(Number.isFinite(seconds) ? Math.max(0,seconds) : 0); return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`; };
 const minutes = (seconds: number) => seconds ? `${Math.round(seconds/60)} min` : '';
@@ -261,6 +262,11 @@ function App() {
       document.startViewTransition(()=>flushSync(()=>setPlayerExpanded(expanded)));
     } else setPlayerExpanded(expanded);
   }
+  useEffect(()=>{
+    if(!nativeIOS||!playerExpanded||settingsOpen)return;
+    const player=document.querySelector<HTMLElement>('.player-expanded');
+    if(player)return bindPlayerSwipe(player,()=>expandPlayer(false));
+  },[playerExpanded,settingsOpen]);
   function toggle(){playbackRevision.current++;const a=audio.current,item=currentRef.current;if(!a||!item)return;if(a.paused){if(a.ended||accountRef.current?.completed?.[item.episode.id]){seek(0);}a.play().catch(()=>setError('Playback failed. The publisher may be unavailable.'));}else a.pause();}
   function seek(value:number){playbackRevision.current++;const a=audio.current;if(!a||a.readyState<1)return;const next=seekPosition(value,a.duration);try{a.currentTime=next;setPosition(next);updatePosition();}catch{setError('This episode cannot seek to that position yet.');}}
   function skip(direction:number,button?:HTMLButtonElement){
