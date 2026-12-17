@@ -62,6 +62,7 @@ test('search requires both Podcast Index credentials',async()=>{
     try{
       const login=await request('login','POST',{password:'alice'.repeat(10)}),auth=login.headers.get('set-cookie')!.split(';')[0];
       const response=await request('search?q=casefile','GET',undefined,auth);
+      assert.equal((await request('trending','GET',undefined,auth)).status,503);
       assert.equal(response.status,503);
       assert.match((await response.json() as any).error,/PODCAST_INDEX_KEY and PODCAST_INDEX_SECRET/);
     }finally{sqlite.close();}
@@ -92,6 +93,45 @@ test('Podcast Index search signs requests and returns only podcasts with feeds',
     assert.deepEqual(await response.json(),[{url:'https://feeds.example.org/show',title:'A show',author:'A host',artwork:'https://cdn.example.org/art.jpg'}]);
     assert.equal(hits.length,1);
     const query=new URL(hits[0]);assert.equal(query.searchParams.get('q'),'science & space');assert.equal(query.pathname,'/api/1.0/search/byterm');assert.equal(query.searchParams.get('max'),'30');
+  }finally{sqlite.close();globalThis.fetch=originalFetch;if(originalCaches)Object.defineProperty(globalThis,'caches',originalCaches);else delete (globalThis as any).caches;}
+});
+test('trending authenticates, validates categories, signs requests and caches each category separately',async()=>{
+  const originalFetch=globalThis.fetch,originalCaches=Object.getOwnPropertyDescriptor(globalThis,'caches');
+  const stored=new Map<string,Response>(),hits:URL[]=[];
+  Object.defineProperty(globalThis,'caches',{configurable:true,value:{default:{match:async(request:Request)=>stored.get(request.url)?.clone(),put:async(request:Request,response:Response)=>{stored.set(request.url,response);}}}});
+  globalThis.fetch=async(input,init)=>{
+    const url=new URL(String(input));
+    if(url.hostname==='cloudflare-dns.com')return Response.json({Answer:[{type:1,data:'1.1.1.1'}]});
+    assert.equal(url.hostname,'api.podcastindex.org');
+    const headers=new Headers(init?.headers),timestamp=headers.get('X-Auth-Date');
+    const {createHash}=await import('node:crypto');
+    assert.equal(headers.get('X-Auth-Key'),'test-key');
+    assert.equal(headers.get('Authorization'),createHash('sha1').update('test-key'+'test-secret'+timestamp).digest('hex'));
+    hits.push(url);
+    return Response.json({feeds:[{url:'https://feeds.example.org/show',title:'Trending show',description:'<p>A new <b>favorite</b>.</p>',image:'https://cdn.example.org/art.jpg'},{title:'Missing feed'}]});
+  };
+  const {request,sqlite}=await setup({PODCAST_INDEX_KEY:'test-key',PODCAST_INDEX_SECRET:'test-secret'});
+  try{
+    assert.equal((await request('trending')).status,401);
+    const login=await request('login','POST',{password:'alice'.repeat(10)}),auth=login.headers.get('set-cookie')!.split(';')[0];
+    assert.equal((await request('trending?category=invalid','GET',undefined,auth)).status,400);
+    const response=await request('trending?category=True%20Crime','GET',undefined,auth);
+    assert.equal(response.status,200);
+    const shows=await response.json() as any[];
+    assert.equal(shows.length,1);assert.equal(shows[0].title,'Trending show');
+    assert.equal(shows[0].description,'A new favorite .');
+    assert.equal(shows[0].artwork,'https://cdn.example.org/art.jpg');
+    assert.equal(hits[0].pathname,'/api/1.0/podcasts/trending');
+    assert.equal(hits[0].searchParams.get('cat'),'True Crime');
+    assert.equal(hits[0].searchParams.get('lang'),'en');assert.equal(hits[0].searchParams.get('max'),'20');
+    await request('trending?category=True%20Crime','GET',undefined,auth);assert.equal(hits.length,1);
+    await request('trending','GET',undefined,auth);assert.equal(hits.length,2);assert.equal(hits[1].searchParams.has('cat'),false);
+    globalThis.fetch=async(input)=>String(input).includes('cloudflare-dns.com')?Response.json({Answer:[{type:1,data:'1.1.1.1'}]}):new Response('',{status:429});
+    const limited=await request('trending?category=Science','GET',undefined,auth);
+    assert.equal(limited.status,502);assert.match((await limited.json() as any).error,/Podcast Index.*429/);
+    globalThis.fetch=async(input)=>String(input).includes('cloudflare-dns.com')?Response.json({Answer:[{type:1,data:'1.1.1.1'}]}):Response.json({feeds:null});
+    const invalid=await request('trending?category=History','GET',undefined,auth);
+    assert.equal(invalid.status,502);assert.match((await invalid.json() as any).error,/invalid podcast response/);
   }finally{sqlite.close();globalThis.fetch=originalFetch;if(originalCaches)Object.defineProperty(globalThis,'caches',originalCaches);else delete (globalThis as any).caches;}
 });
 test('resume history excludes completed episodes and stays isolated per account',async()=>{

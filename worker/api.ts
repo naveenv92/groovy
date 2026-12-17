@@ -1,3 +1,4 @@
+import { discoveryCategories } from '../src/discovery-categories';
 import { readPasswordHashes, verifyPassword } from './password.mjs';
 import { digest, fail, fetchLimited, fetchLimitedBytes, rasterImageType, isSquareArtworkJpeg, HttpError, parseFeed, publicUrl } from './lib';
 export interface ApiEnv { DB: D1Database; USER_PASSWORD_HASHES?: string; PODCAST_INDEX_KEY?: string; PODCAST_INDEX_SECRET?: string }
@@ -154,23 +155,27 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       return await cached(`feed:all:${feedUrl}`,async()=>parseFeed(await fetchLimited(feedUrl,{'Accept':'application/rss+xml,application/xml,text/xml','User-Agent':'Groovy/1.0'},12_000_000),feedUrl)) as ReturnType<typeof parseFeed>;
     }
     if (path === 'feed' && method === 'GET') return json(await loadFeed(publicUrl(url.searchParams.get('url') || '')));
-    if (path === 'search' && method === 'GET') {
+    if ((path === 'search'||path === 'trending') && method === 'GET') {
+      const trending=path==='trending';
+      const category=url.searchParams.get('category') || '';
+      if(trending&&category&&!discoveryCategories.some(value=>value===category))fail(400,'Choose a supported podcast category.');
       const query = url.searchParams.get('q')?.trim() || '';
-      if (query.length < 2 || query.length > 100) fail(400,'Enter 2–100 characters to search.');
+      if (!trending&&(query.length < 2 || query.length > 100)) fail(400,'Enter 2–100 characters to search.');
       if (!env.PODCAST_INDEX_KEY || !env.PODCAST_INDEX_SECRET) fail(503,'Podcast search is not configured. Set PODCAST_INDEX_KEY and PODCAST_INDEX_SECRET.');
-      const results = await cached(`search:podcastindex:${query.toLowerCase()}`,async()=>{
+      const endpoint=trending?`podcasts/trending?max=20&lang=en${category?`&cat=${encodeURIComponent(category)}`:''}`:`search/byterm?q=${encodeURIComponent(query)}&max=30`;
+      const results = await cached(trending?`trending:podcastindex:en:${category}`:`search:podcastindex:${query.toLowerCase()}`,async()=>{
         const timestamp = String(Math.floor(Date.now()/1000));
         const authorization = [...new Uint8Array(await crypto.subtle.digest('SHA-1',new TextEncoder().encode(env.PODCAST_INDEX_KEY!+env.PODCAST_INDEX_SECRET!+timestamp)))].map(n=>n.toString(16).padStart(2,'0')).join('');
         let raw: string;
         try {
-          raw = await fetchLimited(`https://api.podcastindex.org/api/1.0/search/byterm?q=${encodeURIComponent(query)}&max=30`,{'User-Agent':'Groovy/1.0','X-Auth-Key':env.PODCAST_INDEX_KEY!,'X-Auth-Date':timestamp,'Authorization':authorization});
+          raw = await fetchLimited(`https://api.podcastindex.org/api/1.0/${endpoint}`,{'User-Agent':'Groovy/1.0','X-Auth-Key':env.PODCAST_INDEX_KEY!,'X-Auth-Date':timestamp,'Authorization':authorization});
         } catch (error) {
           if (error instanceof HttpError && error.status===502) fail(502,error.message.replace('The publisher','Podcast Index'));
           throw error;
         }
         const data = JSON.parse(raw);
-        if (!Array.isArray(data.feeds)) fail(502,'Podcast Index returned an invalid search response.');
-        return data.feeds.filter((f:any)=>f && typeof f.url==='string' && f.url).map((f:any)=>({url:f.url,title:f.title || 'Untitled podcast',author:f.author || '',artwork:f.artwork || f.image || ''}));
+        if (!Array.isArray(data.feeds)) fail(502,'Podcast Index returned an invalid podcast response.');
+        return data.feeds.filter((f:any)=>f && typeof f.url==='string' && f.url).map((f:any)=>({url:f.url,title:f.title || 'Untitled podcast',author:f.author || '',artwork:f.artwork || f.image || '',...(trending?{description:typeof f.description==='string'?f.description.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,400):''}:{})}));
       });
       return json(results);
     }

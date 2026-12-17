@@ -340,3 +340,15 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 @keyframes back-page-in{from{transform:translateX(-12%);opacity:0}to{transform:translateX(0);opacity:1}}
 .back-swipe-overlay{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
 .back-swipe-overlay>.content{background:var(--cream);will-change:transform,opacity}
+.category-chips{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0}
+.category-chips .secondary{font-size:13px;padding:10px 15px;min-height:44px}
+.category-chips button[aria-pressed=true]{background:linear-gradient(#ffdd88,#efc365);border-color:#bb853c;box-shadow:0 3px 0 #986a31;color:var(--green)}
+.discovery .section-heading{margin-bottom:8px}
+.discovery-source{margin-bottom:24px}
+.discovery-card{display:flex;flex-direction:column;min-width:0;gap:12px}
+.discovery-card .podcast-card{width:100%;text-align:left}
+.discovery-card .podcast-card>p{overflow-wrap:anywhere}
+.discovery-description{font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.discovery-follow{margin-top:auto;align-self:flex-start}
+.search-results-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:28px 0}
+.discovery+.rss-panel{margin-top:40px}
