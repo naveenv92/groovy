@@ -366,3 +366,7 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .saved-episode-open span{font-size:13px;color:var(--muted)}
 .saved-episode-details>.secondary{margin-right:8px;min-height:40px}
 .player-expanded>.episode-actions{justify-content:center;margin:0;flex-shrink:0}
+/* iOS browsers zoom focused form controls when their text is smaller than 16px. */
+@media(max-width:760px),(pointer:coarse){
+  html:root body input:not([type="range"]):not([type="checkbox"]),html:root body textarea,html:root body select{font-size:16px}
+}
