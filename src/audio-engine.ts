@@ -3,7 +3,7 @@ import { nativeIOS } from './api';
 import type { Playback, ActivePlayback } from './types';
 import { playbackSnapshot } from './playback';
 
-interface NativeState { id:string;position:number;duration:number;paused:boolean;ended:boolean;buffering:boolean;error?:string }
+interface NativeState { item?:Playback;speed?:number; id:string;position:number;duration:number;paused:boolean;ended:boolean;buffering:boolean;error?:string }
 export interface NativePlayer {
   snapshot():Promise<ActivePlayback>;
   command(options:Record<string,unknown>):Promise<void>;
@@ -20,6 +20,11 @@ export function createNativeAudioEngine(player:NativePlayer):AudioEngine {
   let src='',position=0,duration=NaN,paused=true,ended=false,rate=1,id='',intentRevision=0;
   const send=(data:Record<string,unknown>)=>player.command(data).catch(()=>target.dispatchEvent(new Event('error')));
   const listener=player.addListener('state',state=>{
+    if(state.item){
+      id=state.item.episode.id;src=state.item.episode.audio;position=state.position;paused=state.paused;ended=false;duration=NaN;rate=state.speed||rate;
+      (target as EventTarget & {queuedItem?:Playback}).queuedItem=state.item;
+      target.dispatchEvent(new Event('queueadvance'));
+    }
     if(state.id!==id)return;
     const metadata=duration!==state.duration && state.duration>0;
     const changed=paused!==state.paused; position=state.position;duration=state.duration;paused=state.paused;ended=state.ended;

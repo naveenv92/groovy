@@ -5,6 +5,7 @@ export const nativeBridge = registerPlugin<{
   setBackEnabled(options:{enabled:boolean}):Promise<void>;
   addListener(name:'backSwipe',listener:(event:{phase:'start'|'move'|'end';progress:number;committed?:boolean})=>void):Promise<{remove():Promise<void>}>;
   addListener(name:'foreground',listener:()=>void):Promise<{remove():Promise<void>}>;
+  addListener(name:'queueError',listener:(event:{message:string})=>void):Promise<{remove():Promise<void>}>;
   addListener(name:'progressSyncError',listener:(event:{message:string})=>void):Promise<{remove():Promise<void>}>;
   pendingProgress():Promise<{count:number}>;
   request(options:{path:string;method:string;data?:unknown}):Promise<{status:number;data:any}>;

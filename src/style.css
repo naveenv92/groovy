@@ -352,3 +352,17 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .discovery-follow{margin-top:auto;align-self:flex-start}
 .search-results-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:28px 0}
 .discovery+.rss-panel{margin-top:40px}
+.episode-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.episode-actions .secondary{min-height:40px;padding:8px 12px;font-family:'DM Sans',sans-serif;font-size:12px}
+.episode-actions button[aria-pressed=true]{background:#f6cc72;border-color:#b08040}
+.episode-actions button:first-child{font-size:22px;line-height:1;padding:5px 12px}
+.saved-episodes{margin-top:48px;border-top:1px solid var(--line);padding-top:28px}
+.saved-episode-list{list-style:none;padding:0;margin:20px 0}
+.saved-episode-list>li{display:flex;align-items:flex-start;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
+.saved-episode-list>li:last-child{border-bottom:0}
+.saved-episode-details{flex:1;min-width:0}
+.saved-episode-open{display:flex;flex-direction:column;gap:6px;text-align:left;padding:0;margin-bottom:12px;width:100%}
+.saved-episode-open strong{font:700 18px 'Fraunces',Georgia,serif}
+.saved-episode-open span{font-size:13px;color:var(--muted)}
+.saved-episode-details>.secondary{margin-right:8px;min-height:40px}
+.player-expanded>.episode-actions{justify-content:center;margin:0;flex-shrink:0}

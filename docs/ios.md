@@ -54,3 +54,11 @@ Cleanup must happen before opening Xcode: a scheme pre-build action is too late 
 If you see a missing provisioning-profile build input after an older version's pre-action ran, quit Xcode, run the refresh command, then use Product → Clean Build Folder (Shift+Cmd+K) and build again. Do not delete Groovy from your phone.
 
 Run the isolated cleanup tests with `python3 -B -m unittest discover -s tests -p provisioning_test.py`.
+
+## Saved episodes and queue
+
+My Library includes Favorites, Save for Later, and Queue under “Your episodes.” Episode rows, details, and the expanded player have controls for these lists. Lists are stored per account; removing an entry leaves listening progress untouched. Queue entries play in order, with “Play next” to move an entry to the front. Starting a queued episode manually removes it from the queue.
+
+Queue advancement is handled by Swift on iOS so it can run while the UI is backgrounded. Streaming and fetching the next queue entry require connectivity. A dequeued episode that cannot load may need to be added again. Test automatic advancement on a real phone with the screen locked.
+
+Apply `migrations/0006_episode_lists.sql` locally and remotely before deploying the updated API. Then rebuild and install the iOS app. No remote migration is run by `ios:sync`.

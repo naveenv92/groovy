@@ -86,16 +86,43 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       if (!type) fail(415,'Artwork must be a JPEG, PNG, WebP, or GIF image.');
       return new Response(bytes,{headers:{'Content-Type':type!,'X-Content-Type-Options':'nosniff','Cache-Control':'private,max-age=86400'}});
     }
+    if (path === 'episode-lists' && ['PUT','DELETE','POST'].includes(method)) {
+      const {kind,playback,id}=await body();
+      if(!['favorites','later','queue'].includes(kind))fail(400,'Invalid episode list.');
+      if(method==='PUT'){
+        const episode=playback?.episode,podcast=playback?.podcast;
+        const text=(v:unknown,max=2048)=>typeof v==='string'&&v.length<=max;
+        if(!episode||!podcast||!text(episode.id,4096)||!episode.id||!text(episode.title)||!text(episode.audio)||!text(episode.artwork)||!text(podcast.url)||!text(podcast.title)||!text(podcast.author)||!text(podcast.artwork)||typeof episode.duration!=='number'||!Number.isFinite(episode.duration)||episode.duration<0)fail(400,'Invalid episode details.');
+        const snapshot=JSON.stringify({episode:{id:episode.id,title:episode.title,audio:publicUrl(episode.audio),artwork:episode.artwork?publicUrl(episode.artwork):'',duration:episode.duration,description:typeof episode.description==='string'?episode.description.slice(0,4000):'',date:typeof episode.date==='string'?episode.date.slice(0,100):''},podcast:{url:publicUrl(podcast.url),title:podcast.title,author:podcast.author,artwork:podcast.artwork?publicUrl(podcast.artwork):''}});
+        await db.prepare('INSERT INTO episode_lists(user_id,kind,episode_id,playback,position) VALUES(?,?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM episode_lists WHERE user_id=? AND kind=?)) ON CONFLICT(user_id,kind,episode_id) DO NOTHING').bind(user,kind,episode.id,snapshot,user,kind).run();
+      }else{
+        if(typeof id!=='string'||!id||id.length>4096)fail(400,'Invalid episode.');
+        if(method==='DELETE')await db.prepare('DELETE FROM episode_lists WHERE user_id=? AND kind=? AND episode_id=?').bind(user,kind,id).run();
+        else if(kind==='queue')await db.prepare("UPDATE episode_lists SET position=(SELECT COALESCE(MIN(position),0)-1 FROM episode_lists WHERE user_id=? AND kind='queue') WHERE user_id=? AND kind='queue' AND episode_id=?").bind(user,user,id).run();
+        else fail(400,'Only queued episodes can be moved.');
+      }
+      return json({ok:true});
+    }
+    if(path==='queue/next'&&method==='POST'){
+      const settings=await db.prepare('SELECT speed,skip_back AS skipBack,skip_forward AS skipForward FROM users WHERE id=?').bind(user).first<any>();
+      const next=await db.prepare("DELETE FROM episode_lists WHERE user_id=? AND kind='queue' AND episode_id=(SELECT episode_id FROM episode_lists WHERE user_id=? AND kind='queue' ORDER BY position LIMIT 1) RETURNING playback").bind(user,user).first<{playback:string}>();
+      if(!next)return json({playback:null});
+      const playback=JSON.parse(next.playback);
+      const progress=await db.prepare('SELECT position,completed FROM progress WHERE user_id=? AND episode_id=?').bind(user,playback.episode.id).first<any>();
+      const override=await db.prepare('SELECT speed FROM podcast_speeds WHERE user_id=? AND url=?').bind(user,playback.podcast.url).first<any>();
+      return json({playback,position:progress&&!progress.completed?progress.position:0,...settings,speed:override?.speed??settings.speed});
+    }
     if (path === 'me' && method === 'GET') {
       const results = await db.batch([
         db.prepare('SELECT library_view AS libraryView,speed,skip_back AS skipBack,skip_forward AS skipForward FROM users WHERE id=?').bind(user),
         db.prepare('SELECT url,title,author,artwork FROM subscriptions WHERE user_id=? ORDER BY title').bind(user),
         db.prepare('SELECT episode_id,position,playback,completed,updated FROM progress WHERE user_id=? ORDER BY updated DESC, rowid DESC').bind(user),
         db.prepare('SELECT url,speed FROM podcast_speeds WHERE user_id=?').bind(user),
+        db.prepare('SELECT kind,playback FROM episode_lists WHERE user_id=? ORDER BY position').bind(user),
       ]);
       const resume = results[2].results.filter((r:any)=>!r.completed).map((r:any)=>({id:r.episode_id,position:r.position,playback:r.playback?JSON.parse(r.playback):null}));
       const history = results[2].results.filter((r:any)=>r.playback&&(r.position>0||r.completed)).map((r:any)=>({...JSON.parse(r.playback),position:r.position,completed:!!r.completed,updatedAt:r.updated}));
-      return json({accountId:user,libraryView:(results[0].results[0] as {libraryView:string}).libraryView,resume,history,episodePodcasts:Object.fromEntries(results[2].results.filter((r:any)=>r.playback).map((r:any)=>[r.episode_id,JSON.parse(r.playback).podcast])),completed:Object.fromEntries(results[2].results.map((r:any)=>[r.episode_id,!!r.completed])),podcastSpeeds:Object.fromEntries(results[3].results.map((r:any)=>[r.url,r.speed])),settings:results[0].results[0], subscriptions:results[1].results,progress:Object.fromEntries(results[2].results.map((r:any)=>[r.episode_id,r.position]))});
+      return json({episodeLists:Object.fromEntries(['favorites','later','queue'].map(kind=>[kind,results[4].results.filter((r:any)=>r.kind===kind).map((r:any)=>JSON.parse(r.playback))])),accountId:user,libraryView:(results[0].results[0] as {libraryView:string}).libraryView,resume,history,episodePodcasts:Object.fromEntries(results[2].results.filter((r:any)=>r.playback).map((r:any)=>[r.episode_id,JSON.parse(r.playback).podcast])),completed:Object.fromEntries(results[2].results.map((r:any)=>[r.episode_id,!!r.completed])),podcastSpeeds:Object.fromEntries(results[3].results.map((r:any)=>[r.url,r.speed])),settings:results[0].results[0], subscriptions:results[1].results,progress:Object.fromEntries(results[2].results.map((r:any)=>[r.episode_id,r.position]))});
     }
     if (path === 'settings' && method === 'PUT') {
       const data = await body();

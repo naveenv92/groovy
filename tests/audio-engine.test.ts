@@ -63,3 +63,19 @@ test('a delayed native snapshot cannot overwrite a newly selected episode',async
   reply({item,position:10,playing:false});await pending;
   assert.equal(audio.currentSrc,next.episode.audio);assert.equal(audio.currentTime,40);
 });
+
+test('native queue advancement adopts the new episode before processing playback events',async()=>{
+  let listener:(state:any)=>void=()=>{};
+  const native:NativePlayer={command:async()=>{},snapshot:async()=>({item:null,position:0,playing:false}),addListener:async(_name,handler)=>{listener=handler;return {remove:async()=>{}};}};
+  const audio=createNativeAudioEngine(native);
+  audio.configure!(item,15,30);
+  const next={...item,episode:{...item.episode,id:'two',audio:'https://example.org/two.mp3'}};
+  let advances=0;
+  audio.addEventListener('queueadvance',()=>{advances++;assert.equal(audio.currentSrc,next.episode.audio);});
+  listener({id:'two',item:next,position:20,duration:0,paused:false,ended:false,buffering:true,speed:1.5});
+  assert.equal(advances,1);assert.equal(audio.currentTime,20);assert.equal(audio.playbackRate,1.5);
+  listener({id:'one',position:100,duration:100,paused:true,ended:true,buffering:false});
+  assert.equal(audio.currentTime,20);
+  listener({id:'two',position:21,duration:100,paused:false,ended:false,buffering:false});
+  assert.equal(audio.currentTime,21);
+});

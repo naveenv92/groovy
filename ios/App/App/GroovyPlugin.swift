@@ -79,7 +79,36 @@ final class GroovyPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionTaskDelegate, U
     override func load(){
         NativeAudio.shared.emit = {[weak self] state in self?.notifyListeners("state",data:state)}
         NativeAudio.shared.save = {[weak self] snapshot in self?.enqueue(snapshot)}
+        NativeAudio.shared.didEnd = {[weak self] in self?.advanceQueue()}
         NotificationCenter.default.addObserver(forName:UIApplication.didBecomeActiveNotification,object:nil,queue:.main){[weak self] _ in self?.outbox.flush();NativeAudio.shared.publish();self?.notifyListeners("foreground",data:[:])}
+    }
+    private var queueAdvancing=false
+    private func advanceQueue() {
+        guard !queueAdvancing,let token=credential(),let owner=account else{return}
+        queueAdvancing=true
+        var request=URLRequest(url:URL(string:origin+"/api/queue/next")!)
+        request.httpMethod="POST";request.httpBody=Data("{}".utf8)
+        request.setValue(origin,forHTTPHeaderField:"Origin")
+        request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        request.setValue("session="+token,forHTTPHeaderField:"Cookie")
+        var background:UIBackgroundTaskIdentifier = .invalid
+        background=UIApplication.shared.beginBackgroundTask(withName:"Play next queued episode"){}
+        session.dataTask(with:request){[weak self] data,response,error in DispatchQueue.main.async {
+            defer{if background != .invalid{UIApplication.shared.endBackgroundTask(background)}}
+            guard let self else{return}
+            self.queueAdvancing=false
+            guard self.account==owner,NativeAudio.shared.id.isEmpty else{return}
+            do {
+                guard error==nil,(response as? HTTPURLResponse)?.statusCode==200,let data,
+                      let result=try JSONSerialization.jsonObject(with:data) as? [String:Any] else{throw NSError(domain:"Queue",code:1)}
+                guard let item=result["playback"] as? [String:Any] else{return}
+                let audio=NativeAudio.shared
+                audio.speed=(result["speed"] as? NSNumber)?.floatValue ?? 1
+                try audio.load(item,back:result["skipBack"] as? Double ?? 15,forward:result["skipForward"] as? Double ?? 30,position:result["position"] as? Double ?? 0)
+                try audio.play()
+                self.notifyListeners("state",data:["id":audio.id,"item":item,"position":result["position"] ?? 0,"duration":0,"paused":false,"ended":false,"buffering":true,"speed":audio.speed])
+            }catch{self.notifyListeners("queueError",data:["message":"The next queued episode could not start. Check your connection and try again."],retainUntilConsumed:true)}
+        }}.resume()
     }
     @objc func pendingProgress(_ call:CAPPluginCall){outbox.flush{_ in call.resolve(["count":self.outbox.count])}}
     @objc func snapshot(_ call:CAPPluginCall){
@@ -171,6 +200,7 @@ final class NativeAudio {
     var restoring=false
     var wasPaused=true
     var lastSaved=Date.distantPast
+    var didEnd:(()->Void)?
     var emit:(([String:Any])->Void)?
     var itemObservations:[NSKeyValueObservation]=[]
     private var timeObserver:Any?
@@ -182,6 +212,7 @@ final class NativeAudio {
         NotificationCenter.default.addObserver(forName:.AVPlayerItemDidPlayToEndTime,object:nil,queue:.main){[weak self] notification in
             guard let self,notification.object as? AVPlayerItem === self.player.currentItem else{return}
             self.publish(ended:true)
+            self.didEnd?()
         }
         NotificationCenter.default.addObserver(forName:AVAudioSession.routeChangeNotification,object:nil,queue:.main){[weak self] notification in
             if notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {self?.pause()}

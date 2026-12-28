@@ -7,7 +7,7 @@ import { digest } from '../worker/lib';
 import { hashPassword } from '../worker/password.mjs';
 const fixtureHashes = {alice:await hashPassword('alice'.repeat(10)),bob:await hashPassword('bob'.repeat(10))};
 function database() {
-  const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync('migrations/0001_initial.sql','utf8'));sqlite.exec(readFileSync('migrations/0002_resume_playback.sql','utf8'));sqlite.exec(readFileSync('migrations/0003_podcast_speeds.sql','utf8'));sqlite.exec(readFileSync('migrations/0004_public_artwork.sql','utf8'));sqlite.exec(readFileSync('migrations/0005_library_view.sql','utf8'));
+  const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync('migrations/0001_initial.sql','utf8'));sqlite.exec(readFileSync('migrations/0002_resume_playback.sql','utf8'));sqlite.exec(readFileSync('migrations/0003_podcast_speeds.sql','utf8'));sqlite.exec(readFileSync('migrations/0004_public_artwork.sql','utf8'));sqlite.exec(readFileSync('migrations/0005_library_view.sql','utf8'));sqlite.exec(readFileSync('migrations/0006_episode_lists.sql','utf8'));
   const wrap=(sql:string,values:unknown[]=[])=>({bind:(...v:unknown[])=>wrap(sql,v),first:async()=>sqlite.prepare(sql).get(...values as any[])||null,run:async()=>sqlite.prepare(sql).run(...values as any[]),all:async()=>({results:sqlite.prepare(sql).all(...values as any[])})});
   return {sqlite,db:{prepare:(sql:string)=>wrap(sql),batch:async(statements:any[])=>Promise.all(statements.map(s=>s.all()))}};
 }
@@ -329,4 +329,46 @@ test('unfollowing an unavailable feed avoids publisher requests and preserves li
     assert.equal(me.progress['gone-episode'],42);assert.equal(me.history[0].episode.id,'gone-episode');
     assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM subscriptions WHERE user_id=?').get('bob')!.count,1);
   }finally{globalThis.fetch=originalFetch;sqlite.close();}
+});
+
+test('episode lists persist independently, validate URLs, isolate accounts and consume an ordered queue',async()=>{
+  const {request,sqlite}=await setup();
+  const item=(id:string)=>({episode:{id,title:id,audio:`https://example.org/${id}.mp3`,artwork:'',duration:100,description:'An episode',date:''},podcast:{url:'https://example.org/feed',title:'A show',author:'A host',artwork:''}});
+  try{
+    const login=await request('login','POST',{password:'alice'.repeat(10)}),auth=login.headers.get('set-cookie')!.split(';')[0];
+    const bob=await request('login','POST',{password:'bob'.repeat(10)}),other=bob.headers.get('set-cookie')!.split(';')[0];
+    assert.equal((await request('episode-lists','PUT',{kind:'favorites',playback:item('a')})).status,401);
+    for(const kind of ['favorites','later','queue']){
+      assert.equal((await request('episode-lists','PUT',{kind,playback:item('a')},auth)).status,200);
+      await request('episode-lists','PUT',{kind,playback:item('a')},auth);
+    }
+    const me=async()=>await (await request('me','GET',undefined,auth)).json() as any;
+    const saved=await me();
+    assert.deepEqual(Object.keys(saved.episodeLists),['favorites','later','queue']);
+    for(const list of Object.values(saved.episodeLists) as any[])assert.equal(list.length,1);
+    assert.equal(saved.episodeLists.later[0].episode.description,'An episode');
+    assert.deepEqual((await (await request('me','GET',undefined,other)).json() as any).episodeLists,{favorites:[],later:[],queue:[]});
+    assert.equal((await request('episode-lists','PUT',{kind:'unknown',playback:item('b')},auth)).status,400);
+    assert.equal((await request('episode-lists','PUT',{kind:'queue',playback:{...item('b'),episode:{...item('b').episode,audio:'file:///private/file'}}},auth)).status,400);
+    assert.equal((await request('episode-lists','DELETE',{kind:'queue'},auth)).status,400);
+    await request('episode-lists','PUT',{kind:'queue',playback:item('b')},auth);
+    await request('episode-lists','PUT',{kind:'queue',playback:item('c')},auth);
+    await request('episode-lists','POST',{kind:'queue',id:'c'},other);
+    assert.deepEqual((await me()).episodeLists.queue.map((v:any)=>v.episode.id),['a','b','c']);
+    await request('episode-lists','POST',{kind:'queue',id:'c'},auth);
+    await request('settings','PUT',{speed:1.5,skipBack:10,skipForward:45},auth);
+    await request('settings','PUT',{speed:1.75,skipBack:10,skipForward:45,podcastUrl:'https://example.org/feed',override:true},auth);
+    await request('progress','PUT',{id:'c',position:25},auth);
+    const next=await (await request('queue/next','POST',{},auth)).json() as any;
+    assert.equal(next.playback.episode.id,'c');assert.equal(next.position,25);assert.equal(next.speed,1.75);assert.equal(next.skipForward,45);
+    assert.deepEqual((await me()).episodeLists.queue.map((v:any)=>v.episode.id),['a','b']);
+    assert.equal((await me()).episodeLists.favorites.length,1);
+    await request('progress','PUT',{id:'a',position:100,completed:true},auth);
+    const replay=await (await request('queue/next','POST',{},auth)).json() as any;
+    assert.equal(replay.playback.episode.id,'a');assert.equal(replay.position,0);
+    await request('episode-lists','DELETE',{kind:'queue',id:'b'},auth);
+    assert.deepEqual(await (await request('queue/next','POST',{},auth)).json(),{playback:null});
+    await request('episode-lists','DELETE',{kind:'favorites',id:'a'},auth);
+    assert.equal((await me()).episodeLists.favorites.length,0);assert.equal((await me()).episodeLists.later.length,1);
+  }finally{sqlite.close();}
 });
