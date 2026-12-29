@@ -11,15 +11,15 @@ export function formatListeningTime(seconds: number) {
 }
 
 export function listeningStats(progress: Record<string, number>, completed: Record<string, boolean>, podcasts: Record<string, Podcast> = {}) {
-  const counts = new Map<string, {title: string; count: number}>();
-  for (const [id, finished] of Object.entries(completed)) {
+  const counts = new Map<string, {title: string; seconds: number}>();
+  for (const [id, seconds] of Object.entries(progress)) {
     const podcast = podcasts[id];
-    if (!finished || !podcast) continue;
+    if (seconds <= 0 || !podcast) continue;
     const entry = counts.get(podcast.url);
-    if (entry) entry.count++;
-    else counts.set(podcast.url, {title: podcast.title, count: 1});
+    if (entry) entry.seconds+=seconds;
+    else counts.set(podcast.url, {title: podcast.title, seconds});
   }
-  const mostPopular = [...counts.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title))[0]?.title ?? null;
+  const mostPopular = [...counts.values()].sort((a, b) => b.seconds - a.seconds || a.title.localeCompare(b.title))[0]?.title ?? null;
   return {
     time: formatListeningTime(Object.values(progress).reduce((total, seconds) => total + seconds, 0)),
     episodes: Object.values(completed).filter(Boolean).length,

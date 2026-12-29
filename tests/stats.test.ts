@@ -18,12 +18,12 @@ test('stats sum all progress and count only completed episodes, reflecting reset
   assert.deepEqual(listeningStats({one: 0, two: 60, three: 30}, {one: false, two: false, three: true}), {time: '2 minutes', episodes: 1, mostPopular: null});
 });
 
-test('most popular groups completed episodes by feed and breaks ties by title', () => {
+test('most popular sums listening time including unfinished episodes and breaks ties by title', () => {
   const a={url:'https://example.com/a',title:'Alpha',author:'',artwork:''};
   const b={...a,url:'https://example.com/b',title:'Beta'};
   const podcasts={one:a,two:b,three:b,four:a};
-  assert.equal(listeningStats({}, {one:true,two:true,three:true,four:false}, podcasts).mostPopular,'Beta');
-  assert.equal(listeningStats({}, {one:true,two:true,three:false}, podcasts).mostPopular,'Alpha');
-  assert.equal(listeningStats({}, {missing:true}, podcasts).mostPopular,null);
-  assert.equal(listeningStats({}, {one:true,two:true}, {one:a,two:{...b,title:'Alpha'}}).mostPopular,'Alpha');
+  assert.equal(listeningStats({one:1000,two:60,three:60}, {one:false,two:true,three:true}, podcasts).mostPopular,'Alpha');
+  assert.equal(listeningStats({one:100,two:60,three:60}, {}, podcasts).mostPopular,'Beta');
+  assert.equal(listeningStats({one:120,two:60,three:60}, {}, podcasts).mostPopular,'Alpha');
+  assert.equal(listeningStats({one:0,missing:500}, {one:true}, podcasts).mostPopular,null);
 });
