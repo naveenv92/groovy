@@ -62,3 +62,5 @@ My Library includes Favorites, Save for Later, and Queue under “Your episodes.
 Queue advancement is handled by Swift on iOS so it can run while the UI is backgrounded. Streaming and fetching the next queue entry require connectivity. A dequeued episode that cannot load may need to be added again. Test automatic advancement on a real phone with the screen locked.
 
 Apply `migrations/0006_episode_lists.sql` locally and remotely before deploying the updated API. Then rebuild and install the iOS app. No remote migration is run by `ios:sync`.
+
+Collections now fetch 25 episodes per page and search episode titles/podcast names across the full list. Favorites can be grouped by podcast with collapsible headings and counts; grouping is remembered on this device. Saved sorts newest first and Queue always keeps playback order. Podcast groups can continue on the next page. Account refreshes fetch only collection membership IDs for the updated UI; older clients retain the full-list response. No database migration is required for pagination. Deploy the API before installing the updated iOS build.

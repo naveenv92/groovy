@@ -12,6 +12,7 @@ export const nativeBridge = registerPlugin<{
 }>('Groovy');
 
 export async function api<T>(path:string,method='GET',data?:unknown,keepalive=false):Promise<T> {
+  if(path==='me')path='me?compactLists=1';
   if(nativeIOS){
     if(path==='logout'){
       const pending=await nativeBridge.pendingProgress();

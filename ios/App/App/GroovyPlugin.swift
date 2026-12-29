@@ -144,7 +144,7 @@ final class GroovyPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionTaskDelegate, U
     }
     func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping(URLRequest?)->Void) { completionHandler(nil) }
     @objc func request(_ call:CAPPluginCall) {
-        if call.getString("path")=="me" {outbox.flush{_ in self.performRequest(call)}}else{performRequest(call)}
+        if call.getString("path")?.components(separatedBy:"?").first=="me" {outbox.flush{_ in self.performRequest(call)}}else{performRequest(call)}
     }
     private func performRequest(_ call:CAPPluginCall) {
         guard let path=call.getString("path"),let method=call.getString("method"),["GET","POST","PUT","DELETE"].contains(method),let url=URL(string:origin+"/api/"+path),url.scheme=="https",url.host=="groovy.naveen-venkatesan.workers.dev",url.path.hasPrefix("/api/"),!path.contains(".."),!path.hasPrefix("/") else { call.reject("Invalid API request.");return }
@@ -175,8 +175,8 @@ final class GroovyPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionTaskDelegate, U
                     try self.store(cookie.value)
                 }
                 let result=try JSONSerialization.jsonObject(with:data)
-                if path=="me",response.statusCode==200,(result as? [String:Any])?["accountId"] as? String == nil {call.reject("Update the Groovy server before using the native app.");return}
-                if path=="me",response.statusCode==200,let value=result as? [String:Any],let account=value["accountId"] as? String {
+                if path.components(separatedBy:"?").first=="me",response.statusCode==200,(result as? [String:Any])?["accountId"] as? String == nil {call.reject("Update the Groovy server before using the native app.");return}
+                if path.components(separatedBy:"?").first=="me",response.statusCode==200,let value=result as? [String:Any],let account=value["accountId"] as? String {
                     DispatchQueue.main.async {self.account=account;self.outbox.flush()}
                 }
                 if path=="logout",response.statusCode==200 {DispatchQueue.main.async{self.account=nil;self.outbox.clear();NativeAudio.shared.player.pause();NativeAudio.shared.id="";MPNowPlayingInfoCenter.default().nowPlayingInfo=nil}}

@@ -86,6 +86,17 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       if (!type) fail(415,'Artwork must be a JPEG, PNG, WebP, or GIF image.');
       return new Response(bytes,{headers:{'Content-Type':type!,'X-Content-Type-Options':'nosniff','Cache-Control':'private,max-age=86400'}});
     }
+    if(path==='episode-lists'&&method==='GET'){
+      const kind=url.searchParams.get('kind')||'later',query=(url.searchParams.get('q')||'').trim().toLowerCase();
+      const page=Number(url.searchParams.get('page')||1),group=url.searchParams.get('group')==='podcast'&&kind==='favorites';
+      if(!['favorites','later','queue'].includes(kind)||query.length>100||!Number.isInteger(page)||page<1||page>100000)fail(400,'Invalid collection request.');
+      const filter="user_id=? AND kind=? AND (instr(lower(json_extract(playback,'$.episode.title')),?)>0 OR instr(lower(json_extract(playback,'$.podcast.title')),?)>0)";
+      const total=await db.prepare(`SELECT COUNT(*) AS count FROM episode_lists WHERE ${filter}`).bind(user,kind,query,query).first<{count:number}>();
+      const order=(group?"json_extract(playback,'$.podcast.title') COLLATE NOCASE,json_extract(playback,'$.podcast.url'),":"")+(kind==='queue'?'position ASC':'position DESC');
+      const rows=await db.prepare(`SELECT playback FROM episode_lists WHERE ${filter} ORDER BY ${order} LIMIT 25 OFFSET ?`).bind(user,kind,query,query,(page-1)*25).all();
+      const groups=group?await db.prepare(`SELECT json_extract(playback,'$.podcast.url') AS url,COUNT(*) AS count FROM episode_lists WHERE ${filter} GROUP BY json_extract(playback,'$.podcast.url')`).bind(user,kind,query,query).all():{results:[]};
+      return json({items:rows.results.map((r:any)=>JSON.parse(r.playback)),counts:Object.fromEntries(groups.results.map((r:any)=>[r.url,r.count])),total:total!.count,page,pageSize:25});
+    }
     if (path === 'episode-lists' && ['PUT','DELETE','POST'].includes(method)) {
       const {kind,playback,id}=await body();
       if(!['favorites','later','queue'].includes(kind))fail(400,'Invalid episode list.');
@@ -118,7 +129,7 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
         db.prepare('SELECT url,title,author,artwork FROM subscriptions WHERE user_id=? ORDER BY title').bind(user),
         db.prepare('SELECT episode_id,position,playback,completed,updated FROM progress WHERE user_id=? ORDER BY updated DESC, rowid DESC').bind(user),
         db.prepare('SELECT url,speed FROM podcast_speeds WHERE user_id=?').bind(user),
-        db.prepare('SELECT kind,playback FROM episode_lists WHERE user_id=? ORDER BY position').bind(user),
+        db.prepare(url.searchParams.get('compactLists')==='1'?"SELECT kind,json_object('episode',json_object('id',episode_id)) AS playback FROM episode_lists WHERE user_id=? ORDER BY position":'SELECT kind,playback FROM episode_lists WHERE user_id=? ORDER BY position').bind(user),
       ]);
       const resume = results[2].results.filter((r:any)=>!r.completed).map((r:any)=>({id:r.episode_id,position:r.position,playback:r.playback?JSON.parse(r.playback):null}));
       const history = results[2].results.filter((r:any)=>r.playback&&(r.position>0||r.completed)).map((r:any)=>({...JSON.parse(r.playback),position:r.position,completed:!!r.completed,updatedAt:r.updated}));

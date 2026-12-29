@@ -372,3 +372,23 @@ test('episode lists persist independently, validate URLs, isolate accounts and c
     assert.equal((await me()).episodeLists.favorites.length,0);assert.equal((await me()).episodeLists.later.length,1);
   }finally{sqlite.close();}
 });
+
+test('collection pages search all entries, preserve queue order and group favorites by podcast',async()=>{
+  const {request,sqlite}=await setup();
+  try{
+    const login=await request('login','POST',{password:'alice'.repeat(10)}),auth=login.headers.get('set-cookie')!.split(';')[0];
+    for(let i=0;i<30;i++){
+      const playback={episode:{id:String(i),title:`Episode ${i}`,audio:'https://example.org/audio.mp3',duration:10,artwork:'',description:'',date:''},podcast:{url:`https://example.org/${i%2}`,title:i%2?'Alpha':'Beta',author:'',artwork:''}};
+      for(const kind of ['favorites','queue'])await request('episode-lists','PUT',{kind,playback},auth);
+    }
+    const get=async(query:string)=>await (await request(`episode-lists?${query}`,'GET',undefined,auth)).json() as any;
+    const first=await get('kind=queue');assert.equal(first.items.length,25);assert.equal(first.total,30);assert.equal(first.items[0].episode.id,'0');
+    const second=await get('kind=queue&page=2');assert.equal(second.items.length,5);assert.equal(second.items[0].episode.id,'25');
+    const found=await get('kind=queue&q=Episode%2029');assert.equal(found.items[0].episode.id,'29');assert.equal(found.total,1);
+    const grouped=await get('kind=favorites&group=podcast');assert.equal(grouped.items[0].podcast.title,'Alpha');assert.equal(grouped.counts['https://example.org/1'],15);
+    const flat=await get('kind=favorites');assert.equal(flat.items[0].episode.id,'29');
+    const compact=await (await request('me?compactLists=1','GET',undefined,auth)).json() as any;
+    assert.equal(compact.episodeLists.favorites.length,30);assert.deepEqual(Object.keys(compact.episodeLists.favorites[0].episode),['id']);
+    assert.equal((await request('episode-lists?kind=favorites&page=0','GET',undefined,auth)).status,400);
+  }finally{sqlite.close();}
+});
