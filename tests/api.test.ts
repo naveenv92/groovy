@@ -92,6 +92,9 @@ test('Podcast Index search signs requests and returns only podcasts with feeds',
     assert.deepEqual(await response.json(),[{url:'https://feeds.example.org/show',title:'A show',author:'A host',artwork:'https://cdn.example.org/art.jpg'}]);
     assert.equal(hits.length,1);
     const query=new URL(hits[0]);assert.equal(query.searchParams.get('q'),'science & space');assert.equal(query.pathname,'/api/1.0/search/byterm');assert.equal(query.searchParams.get('max'),'30');
+    assert.equal((await request('trending-index?category=invalid','GET',undefined,auth)).status,400);
+    assert.equal((await request('trending-index?category=True%20Crime','GET',undefined,auth)).status,200);
+    const trending=new URL(hits[1]);assert.equal(trending.pathname,'/api/1.0/podcasts/trending');assert.equal(trending.searchParams.get('cat'),'True Crime');
   }finally{sqlite.close();globalThis.fetch=originalFetch;if(originalCaches)Object.defineProperty(globalThis,'caches',originalCaches);else delete (globalThis as any).caches;}
 });
 test('resume history excludes completed episodes and stays isolated per account',async()=>{

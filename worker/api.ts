@@ -216,12 +216,15 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       if(path==='apple-chart')return json(await cached(`apple-chart:us:${category}`,()=>appleChart(category)));
       return json(await cached(`charts:apple:us:${category}`,()=>applePodcasts(category)));
     }
-    if (path === 'search' && method === 'GET') {
+    if ((path === 'search'||path==='trending-index') && method === 'GET') {
+      const trending=path==='trending-index';
+      const category=url.searchParams.get('category')||'';
+      if(trending&&category&&!discoveryCategories.some(value=>value===category))fail(400,'Choose a supported podcast category.');
       const query = url.searchParams.get('q')?.trim() || '';
-      if (query.length < 2 || query.length > 100) fail(400,'Enter 2–100 characters to search.');
+      if (!trending&&(query.length < 2 || query.length > 100)) fail(400,'Enter 2–100 characters to search.');
       if (!env.PODCAST_INDEX_KEY || !env.PODCAST_INDEX_SECRET) fail(503,'Podcast search is not configured. Set PODCAST_INDEX_KEY and PODCAST_INDEX_SECRET.');
-      const endpoint=`search/byterm?q=${encodeURIComponent(query)}&max=30`;
-      const results = await cached(`search:podcastindex:${query.toLowerCase()}`,async()=>{
+      const endpoint=trending?`podcasts/trending?max=20&lang=en${category?`&cat=${encodeURIComponent(category)}`:''}`:`search/byterm?q=${encodeURIComponent(query)}&max=30`;
+      const results = await cached(trending?`trending:podcastindex:${category}`:`search:podcastindex:${query.toLowerCase()}`,async()=>{
         const timestamp = String(Math.floor(Date.now()/1000));
         const authorization = [...new Uint8Array(await crypto.subtle.digest('SHA-1',new TextEncoder().encode(env.PODCAST_INDEX_KEY!+env.PODCAST_INDEX_SECRET!+timestamp)))].map(n=>n.toString(16).padStart(2,'0')).join('');
         let raw: string;
