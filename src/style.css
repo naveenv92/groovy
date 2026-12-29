@@ -389,3 +389,9 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .saved-episode-list>li>.art{width:56px;height:56px;margin-bottom:12px}
 .action-notice{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:40;max-width:calc(100% - 24px);padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--cream);color:var(--green);font-size:13px;pointer-events:none}
 @media(max-width:760px){.library-segments{top:calc(56px + env(safe-area-inset-top,0px))}.episode{padding:18px 14px}.episode-meta{flex-wrap:wrap}.episode-controls{gap:4px}.episode-title{overflow-wrap:anywhere}}
+.episode>.episode-body{display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:18px;row-gap:12px}
+.episode-body>.episode-meta{grid-column:2;margin-bottom:0}
+.episode-summary{grid-column:2;grid-row:2;min-width:0}
+.episode-body>.episode-play{grid-column:1;grid-row:2;align-self:center;width:48px;height:48px;margin:0}
+.episode-body>.episode-actions{grid-column:2;grid-row:3;justify-self:end}
+@media(max-width:400px){.episode>.episode-body{column-gap:12px}}
