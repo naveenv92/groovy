@@ -1,5 +1,5 @@
 import React, {useEffect,useState} from 'react';
-import { api } from './api';
+import { discoveryPodcasts } from './discovery-request';
 import { discoveryCategories } from './discovery-categories';
 import type { Podcast } from './types';
 
@@ -9,7 +9,7 @@ export function Discover({category,onCategory,renderPodcast}:{category:string;on
   useEffect(()=>{
     let cancelled=false;
     setLoading(true);setError('');setPodcasts([]);
-    api<(Podcast & {description:string})[]>(`trending${category?`?category=${encodeURIComponent(category)}`:''}`)
+    discoveryPodcasts(category)
       .then(results=>{if(!cancelled)setPodcasts(results);})
       .catch(e=>{if(!cancelled)setError(e.message);})
       .finally(()=>{if(!cancelled)setLoading(false);});

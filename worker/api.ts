@@ -1,4 +1,4 @@
-import { applePodcasts } from './apple';
+import { applePodcasts,appleChart } from './apple';
 import { discoveryCategories } from '../src/discovery-categories';
 import { readPasswordHashes, verifyPassword } from './password.mjs';
 import { digest, fail, fetchLimited, fetchLimitedBytes, rasterImageType, isSquareArtworkJpeg, HttpError, parseFeed, publicUrl } from './lib';
@@ -210,9 +210,10 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       return await cached(`feed:all:${feedUrl}`,async()=>parseFeed(await fetchLimited(feedUrl,{'Accept':'application/rss+xml,application/xml,text/xml','User-Agent':'Groovy/1.0'},12_000_000),feedUrl)) as ReturnType<typeof parseFeed>;
     }
     if (path === 'feed' && method === 'GET') return json(await loadFeed(publicUrl(url.searchParams.get('url') || '')));
-    if(path==='trending'&&method==='GET'){
+    if((path==='trending'||path==='apple-chart')&&method==='GET'){
       const category=url.searchParams.get('category')||'';
       if(category&&!discoveryCategories.some(value=>value===category))fail(400,'Choose a supported podcast category.');
+      if(path==='apple-chart')return json(await cached(`apple-chart:us:${category}`,()=>appleChart(category)));
       return json(await cached(`charts:apple:us:${category}`,()=>applePodcasts(category)));
     }
     if (path === 'search' && method === 'GET') {
