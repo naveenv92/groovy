@@ -157,7 +157,7 @@ button.feed-description{display:block;padding:0;text-align:left;width:100%;line-
 .episode-detail{max-width:1000px;margin:0 auto}
 .episode-detail-hero{display:flex;align-items:center;gap:36px;margin:12px 0 40px}
 .episode-detail-hero>.art{width:260px;flex-shrink:0}
-.episode-detail-hero>div:last-child{min-width:0}
+.episode-detail-hero>div:last-child{min-width:0;flex:1;width:100%}
 .episode-detail h1{font-size:38px;letter-spacing:-1px;line-height:1.2;margin:14px 0 24px;overflow-wrap:anywhere}
 .episode-detail-description{border-top:1px solid var(--line);padding-top:28px}
 .episode-detail-description h2{font-size:24px;margin-bottom:18px}
@@ -432,5 +432,5 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .episode-actions .episode-action[aria-pressed=true]{background:radial-gradient(circle at center,var(--gold) 18px,transparent 18px)}
 .episode-detail-title{display:flex;align-items:center;gap:18px;margin-top:14px}
 .episode-detail-title>.episode-play{width:48px;height:48px;flex:0 0 48px;margin:0}
-.episode-detail-title>h1{min-width:0;margin:0;overflow-wrap:anywhere}
+.episode-detail-title>h1{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 @media(max-width:400px){.episode-detail-title{gap:12px}}
