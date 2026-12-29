@@ -36,3 +36,13 @@ test('history separates completed episodes from unfinished progress and excludes
   assert.deepEqual(historyByStatus(history,'listened').map(item=>item.episode.id),['finished','marked']);
   assert.equal(history.length,4);
 });
+
+test('history search matches titles and podcast names within the selected status',async()=>{
+ const {historyByStatus}=await import('../src/stats');
+ const episode={id:'a',title:'A Story',audio:'',artwork:'',description:'',date:'',duration:100};
+ const podcast={url:'https://example.org/rss',title:'Daily Science',author:'',artwork:''};
+ const history=[{episode,podcast,position:10,completed:false,updatedAt:1},{episode:{...episode,id:'b'},podcast,position:100,completed:true,updatedAt:2}];
+ assert.equal(historyByStatus(history,'progress',' STORY ').length,1);
+ assert.equal(historyByStatus(history,'listened','science')[0].episode.id,'b');
+ assert.equal(historyByStatus(history,'progress','missing').length,0);
+});

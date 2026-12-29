@@ -27,6 +27,7 @@ export function listeningStats(progress: Record<string, number>, completed: Reco
   };
 }
 
-export function historyByStatus(history:ListeningHistory[],status:'progress'|'listened') {
-  return history.filter(entry=>status==='listened'?entry.completed:!entry.completed&&entry.position>0);
+export function historyByStatus(history:ListeningHistory[],status:'progress'|'listened',query='') {
+  const term=query.trim().toLocaleLowerCase();
+  return history.filter(entry=>(status==='listened'?entry.completed:!entry.completed&&entry.position>0)&&(!term||`${entry.episode.title} ${entry.podcast.title}`.toLocaleLowerCase().includes(term)));
 }
