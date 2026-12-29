@@ -369,7 +369,7 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 @media(max-width:760px),(pointer:coarse){
   html:root body input:not([type="range"]):not([type="checkbox"]),html:root body textarea,html:root body select{font-size:16px}
 }
-.library-segments{display:flex;gap:4px;padding:3px;background:var(--cream);border:1px solid var(--line);border-radius:11px;margin:16px 0 20px}
+.library-segments{display:flex;width:min(100%,290px);gap:4px;padding:3px;background:var(--cream);border:1px solid var(--line);border-radius:11px;margin:16px 0 20px}
 .library-segments button{flex:1;min-width:0;min-height:44px;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:650}
 .library-segments button[aria-pressed=true],.collection-selectors button[aria-pressed=true]{background:var(--gold);color:var(--green)}
 .collection-selectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:20px 0}
