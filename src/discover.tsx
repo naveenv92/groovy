@@ -19,8 +19,8 @@ export function Discover({category,onCategory,renderPodcast}:{category:string;on
     <div className="category-chips" role="group" aria-label="Browse podcast categories">
       {['',...discoveryCategories].map(value=><button key={value} className="secondary" aria-pressed={category===value} onClick={()=>onCategory(value)}>{value||'All categories'}</button>)}
     </div>
-    <div className="section-heading"><h2 id="discovery-title">{category?`Trending in ${category}`:'Trending now'}</h2></div>
-    <p className="fine discovery-source">Trending on Podcast Index · English-language shows</p>
-    {loading?<p className="loading" role="status">Finding something good…</p>:error?<div className="error" role="alert">{error} <button className="secondary" onClick={()=>setRetry(value=>value+1)}>Retry</button></div>:podcasts.length?<div className="podcast-grid discovery-grid">{podcasts.map(renderPodcast)}</div>:<p className="muted" role="status">No trending podcasts in this category right now. Try another category.</p>}
+    <div className="section-heading"><h2 id="discovery-title">{category?`Popular in ${category}`:'Popular now'}</h2></div>
+    <p className="fine discovery-source">Popular on Apple Podcasts · US</p>
+    {loading?<p className="loading" role="status">Finding something good…</p>:error?<div className="error" role="alert">{error} <button className="secondary" onClick={()=>setRetry(value=>value+1)}>Retry</button></div>:podcasts.length?<div className="podcast-grid discovery-grid">{podcasts.map(renderPodcast)}</div>:<p className="muted" role="status">No charting podcasts in this category right now. Try another category.</p>}
   </section>;
 }
