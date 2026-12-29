@@ -1,7 +1,7 @@
 {
   "name": "groovy",
   "version": "1.0.0",
-  "description": "Groovy \u2014 a mobile-first RSS podcast player for Cloudflare Workers and D1",
+  "description": "Groovy — a mobile-first RSS podcast player for Cloudflare Workers and D1",
   "scripts": {
     "dev": "npm run build && node scripts/dev.mjs",
     "build": "tsc --noEmit && vite build",
@@ -21,6 +21,7 @@
   "dependencies": {
     "@capacitor/core": "^8.6.2",
     "@capacitor/ios": "^8.6.2",
+    "entities": "^9.0.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "saxes": "6.0.0"

@@ -1,3 +1,4 @@
+import { decodeHTML } from 'entities';
 import { SaxesParser } from 'saxes';
 import type { Feed } from '../src/types';
 
@@ -17,7 +18,8 @@ export function publicUrl(value: string) {
 }
 const array = (v: any): any[] => v == null ? [] : Array.isArray(v) ? v : [v];
 const string = (v: any): string => typeof v === 'string' || typeof v === 'number' ? String(v) : v?.['#text'] ? String(v['#text']) : '';
-const text = (v: any) => string(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+export const plainText = (value:string) => decodeHTML(value.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+const text = (v:any) => plainText(string(v));
 function mediaUrl(value: any, base: string) {
   if (!string(value).trim()) return '';
   try { const u = new URL(string(value), base); return ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password ? u.href : ''; } catch { return ''; }

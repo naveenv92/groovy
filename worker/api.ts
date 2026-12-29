@@ -1,6 +1,6 @@
 import { discoveryCategories } from '../src/discovery-categories';
 import { readPasswordHashes, verifyPassword } from './password.mjs';
-import { digest, fail, fetchLimited, fetchLimitedBytes, rasterImageType, isSquareArtworkJpeg, HttpError, parseFeed, publicUrl } from './lib';
+import { plainText, digest, fail, fetchLimited, fetchLimitedBytes, rasterImageType, isSquareArtworkJpeg, HttpError, parseFeed, publicUrl } from './lib';
 export interface ApiEnv { DB: D1Database; USER_PASSWORD_HASHES?: string; PODCAST_INDEX_KEY?: string; PODCAST_INDEX_SECRET?: string }
 const json = (data: unknown, status = 200, headers = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 const cookie = (token: string, age: number, secure: boolean) => `session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? '; Secure' : ''}`;
@@ -202,7 +202,7 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
         }
         const data = JSON.parse(raw);
         if (!Array.isArray(data.feeds)) fail(502,'Podcast Index returned an invalid podcast response.');
-        return data.feeds.filter((f:any)=>f && typeof f.url==='string' && f.url).map((f:any)=>({url:f.url,title:f.title || 'Untitled podcast',author:f.author || '',artwork:f.artwork || f.image || '',...(trending?{description:typeof f.description==='string'?f.description.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,400):''}:{})}));
+        return data.feeds.filter((f:any)=>f && typeof f.url==='string' && f.url).map((f:any)=>({url:f.url,title:f.title || 'Untitled podcast',author:f.author || '',artwork:f.artwork || f.image || '',...(trending?{description:typeof f.description==='string'?plainText(f.description).slice(0,400):''}:{})}));
       });
       return json(results);
     }
