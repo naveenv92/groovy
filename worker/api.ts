@@ -91,6 +91,28 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       if (!type) fail(415,'Artwork must be a JPEG, PNG, WebP, or GIF image.');
       return new Response(bytes,{headers:{'Content-Type':type!,'X-Content-Type-Options':'nosniff','Cache-Control':'private,max-age=86400'}});
     }
+    if(path==='discovery-cache'&&['GET','POST'].includes(method)){
+      const category=url.searchParams.get('category')||'';
+      if(category&&!discoveryCategories.some(value=>value===category))fail(400,'Invalid discovery category.');
+      const time=Date.now();
+      if(method==='GET'){
+        await db.prepare('INSERT INTO discovery_cache(category) VALUES(?) ON CONFLICT(category) DO NOTHING').bind(category).run();
+        const row=await db.prepare('SELECT items,expires FROM discovery_cache WHERE category=?').bind(category).first<{items:string|null;expires:number}>();
+        if(row!.items&&row!.expires>time)return json({items:JSON.parse(row!.items),fresh:true});
+        const token=crypto.randomUUID();
+        const lease=await db.prepare('UPDATE discovery_cache SET lease_token=?,lease_owner=?,lease_expires=? WHERE category=? AND expires<=? AND lease_expires<=? RETURNING lease_token').bind(token,user,time+120000,category,time,time).first();
+        return json({items:row!.items?JSON.parse(row!.items):null,fresh:false,refreshToken:lease?token:null,retryAfter:2});
+      }
+      const {refreshToken,items}=await body();
+      if(typeof refreshToken!=='string'||!Array.isArray(items)||!items.length||items.length>20)fail(400,'Invalid discovery cache upload.');
+      const clean=items.map((item:any)=>{
+        if(!item||typeof item.url!=='string'||typeof item.title!=='string'||!item.title||item.title.length>2048||typeof item.author!=='string'||item.author.length>2048||typeof item.artwork!=='string'||!['apple','podcastindex'].includes(item.source))fail(400,'Invalid discovery item.');
+        return {url:publicUrl(item.url),title:item.title,author:item.author,artwork:item.artwork?publicUrl(item.artwork):'',description:typeof item.description==='string'?item.description.slice(0,400):'',source:item.source};
+      });
+      const updated=await db.prepare('UPDATE discovery_cache SET items=?,expires=?,lease_token=NULL,lease_owner=NULL,lease_expires=0 WHERE category=? AND lease_token=? AND lease_owner=? AND lease_expires>? RETURNING category').bind(JSON.stringify(clean),time+86400000,category,refreshToken,user,time).first();
+      if(!updated)fail(409,'Discovery refresh lease expired or belongs to another session.');
+      return json({ok:true});
+    }
     if(path==='episode-lists'&&method==='GET'){
       const kind=url.searchParams.get('kind')||'later',query=(url.searchParams.get('q')||'').trim().toLowerCase();
       const page=Number(url.searchParams.get('page')||1),group=url.searchParams.get('group')==='podcast'&&kind==='favorites';
@@ -197,13 +219,13 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       }
       return json({ok:true});
     }
-    async function cached(key: string, loader:()=>Promise<unknown>) {
+    async function cached(key: string, loader:()=>Promise<unknown>,ttl=900) {
       const cache = (caches as CacheStorage & { default: Cache }).default;
       const cacheRequest = new Request(`${url.origin}/_cache/${await digest(key)}`);
       const hit = await cache.match(cacheRequest);
       if (hit) return hit.json();
       const value = await loader();
-      ctx.waitUntil(cache.put(cacheRequest,new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json','Cache-Control':'public,max-age=900'}})));
+      ctx.waitUntil(cache.put(cacheRequest,new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json','Cache-Control':`public,max-age=${ttl}`}})));
       return value;
     }
     async function loadFeed(feedUrl: string) {
@@ -213,8 +235,8 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
     if((path==='trending'||path==='apple-chart')&&method==='GET'){
       const category=url.searchParams.get('category')||'';
       if(category&&!discoveryCategories.some(value=>value===category))fail(400,'Choose a supported podcast category.');
-      if(path==='apple-chart')return json(await cached(`apple-chart:us:${category}`,()=>appleChart(category)));
-      return json(await cached(`charts:apple:us:${category}`,()=>applePodcasts(category)));
+      if(path==='apple-chart')return json(await cached(`apple-chart:us:${category}`,()=>appleChart(category),86400));
+      return json(await cached(`charts:apple:us:${category}`,()=>applePodcasts(category),86400));
     }
     if ((path === 'search'||path==='trending-index') && method === 'GET') {
       const trending=path==='trending-index';
@@ -237,7 +259,7 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
         const data = JSON.parse(raw);
         if (!Array.isArray(data.feeds)) fail(502,'Podcast Index returned an invalid podcast response.');
         return data.feeds.filter((f:any)=>f && typeof f.url==='string' && f.url).map((f:any)=>({url:f.url,title:f.title || 'Untitled podcast',author:f.author || '',artwork:f.artwork || f.image || ''}));
-      });
+      },trending?86400:900);
       return json(results);
     }
     return json({error:'Not found.'},404);

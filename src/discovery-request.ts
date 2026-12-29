@@ -3,7 +3,41 @@ import {api,nativeIOS} from './api';
 import type {Podcast} from './types';
 import {loadApplePodcasts} from './apple-podcasts';
 const cache=new Map<string,{expires:number;items:(Awaited<ReturnType<typeof loadApplePodcasts>>[number]&{source:string})[]}>();
+const ttl=86400000;
+const pending=new Map<string,Promise<Awaited<ReturnType<typeof loadDiscovery>>>>();
 export async function discoveryPodcasts(category:string) {
+  const existing=pending.get(category);
+  if(existing)return existing;
+  const request=loadDiscovery(category);
+  pending.set(category,request);
+  try{return await request;}finally{pending.delete(category);}
+}
+async function loadDiscovery(category:string) {
+  const query=category?`?category=${encodeURIComponent(category)}`:'';
+  type Item=Awaited<ReturnType<typeof loadProvider>>[number];
+  for(let attempt=0;attempt<4;attempt++){
+    const shared=await api<{items:Item[]|null;fresh:boolean;refreshToken:string|null}>(`discovery-cache${query}`);
+    if(shared.fresh&&shared.items)return shared.items;
+    if(shared.refreshToken){
+      try{
+        const items=await loadProvider(category);
+        if(items.length)void api(`discovery-cache${query}`,'POST',{refreshToken:shared.refreshToken,items},true).catch(()=>{});
+        return items;
+      }catch(error){if(shared.items)return shared.items;throw error;}
+    }
+    if(shared.items)return shared.items;
+    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,2000));
+  }
+  throw new Error('Discover is being refreshed. Please retry shortly.');
+}
+async function loadProvider(category:string) {
+  const storageKey=`groovy.discover.v1.us:${category}`;
+  if(!cache.has(category)){
+    try{
+      const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
+      if(saved&&typeof saved.expires==='number'&&saved.expires>Date.now()&&Array.isArray(saved.items))cache.set(category,saved);
+    }catch{/* Storage may be unavailable. The in-memory cache still works. */}
+  }
   const previous=cache.get(category);
   if(previous&&previous.expires>Date.now())return previous.items;
   const query=category?`?category=${encodeURIComponent(category)}`:'';
@@ -31,7 +65,10 @@ export async function discoveryPodcasts(category:string) {
   if(!items.length)throw new Error('No Apple results');
   }catch{items=(await api<Podcast[]>(`trending-index${query}`)).map(item=>({...item,description:''}));source='podcastindex';}
   const sourced=items.map(item=>({...item,source}));
-  cache.set(category,{items:sourced,expires:Date.now()+900000});return sourced;
+  const saved={items:sourced,expires:Date.now()+ttl};
+  cache.set(category,saved);
+  try{localStorage.setItem(storageKey,JSON.stringify(saved));}catch{/* Storage may be unavailable or full. */}
+  return sourced;
 }
 
 export async function searchPodcasts(query:string):Promise<Podcast[]> {

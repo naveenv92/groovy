@@ -7,7 +7,7 @@ import { digest } from '../worker/lib';
 import { hashPassword } from '../worker/password.mjs';
 const fixtureHashes = {alice:await hashPassword('alice'.repeat(10)),bob:await hashPassword('bob'.repeat(10))};
 function database() {
-  const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync('migrations/0001_initial.sql','utf8'));sqlite.exec(readFileSync('migrations/0002_resume_playback.sql','utf8'));sqlite.exec(readFileSync('migrations/0003_podcast_speeds.sql','utf8'));sqlite.exec(readFileSync('migrations/0004_public_artwork.sql','utf8'));sqlite.exec(readFileSync('migrations/0005_library_view.sql','utf8'));sqlite.exec(readFileSync('migrations/0006_episode_lists.sql','utf8'));
+  const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync('migrations/0001_initial.sql','utf8'));sqlite.exec(readFileSync('migrations/0002_resume_playback.sql','utf8'));sqlite.exec(readFileSync('migrations/0003_podcast_speeds.sql','utf8'));sqlite.exec(readFileSync('migrations/0004_public_artwork.sql','utf8'));sqlite.exec(readFileSync('migrations/0005_library_view.sql','utf8'));sqlite.exec(readFileSync('migrations/0006_episode_lists.sql','utf8'));sqlite.exec(readFileSync('migrations/0007_discovery_cache.sql','utf8'));
   const wrap=(sql:string,values:unknown[]=[])=>({bind:(...v:unknown[])=>wrap(sql,v),first:async()=>sqlite.prepare(sql).get(...values as any[])||null,run:async()=>sqlite.prepare(sql).run(...values as any[]),all:async()=>({results:sqlite.prepare(sql).all(...values as any[])})});
   return {sqlite,db:{prepare:(sql:string)=>wrap(sql),batch:async(statements:any[])=>Promise.all(statements.map(s=>s.all()))}};
 }
@@ -391,4 +391,23 @@ test('Following and favorite podcast groups ignore leading English articles when
     const groups=await (await request('episode-lists?kind=favorites&group=podcast','GET',undefined,auth)).json() as any;
     assert.deepEqual(groups.items.map((p:any)=>p.podcast.title),expected);
   }finally{sqlite.close();}
+});
+
+test('shared discovery cache grants one lease, validates uploads, and serves results across accounts',async()=>{
+ const {request,sqlite}=await setup();
+ try{
+  const login=await request('login','POST',{password:'alice'.repeat(10)}),auth=login.headers.get('set-cookie')!.split(';')[0];
+  const bob=await request('login','POST',{password:'bob'.repeat(10)}),other=bob.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await request('discovery-cache')).status,401);
+  const lease=await (await request('discovery-cache','GET',undefined,auth)).json() as any;assert(lease.refreshToken);
+  const waiting=await (await request('discovery-cache','GET',undefined,other)).json() as any;assert.equal(waiting.refreshToken,null);
+  const items=[{url:'https://example.org/rss',title:'Show',author:'Host',artwork:'',description:'',source:'apple'}];
+  assert.equal((await request('discovery-cache','POST',{refreshToken:lease.refreshToken,items},other)).status,409);
+  assert.equal((await request('discovery-cache','POST',{refreshToken:lease.refreshToken,items:[{...items[0],url:'file:///private/file'}]},auth)).status,400);
+  assert.equal((await request('discovery-cache','POST',{refreshToken:lease.refreshToken,items},auth)).status,200);
+  const cached=await (await request('discovery-cache','GET',undefined,other)).json() as any;assert.equal(cached.fresh,true);assert.equal(cached.items[0].title,'Show');
+  assert.equal((await request('discovery-cache','POST',{refreshToken:lease.refreshToken,items},auth)).status,409);
+  sqlite.prepare('UPDATE discovery_cache SET expires=0,lease_expires=0').run();
+  const stale=await (await request('discovery-cache','GET',undefined,auth)).json() as any;assert(stale.refreshToken);assert.equal(stale.items[0].title,'Show');
+ }finally{sqlite.close();}
 });
