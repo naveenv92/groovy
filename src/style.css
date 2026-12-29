@@ -382,7 +382,7 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .episode-actions{display:flex;flex-wrap:nowrap;gap:4px;margin:0 0 0 auto}
 .episode-action{display:grid;place-items:center;width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;background:transparent;box-shadow:none;border:0;color:var(--muted)}
 .episode-action[aria-pressed=true]{color:var(--green);background:var(--gold)}
-.episode-action[aria-pressed=true] svg:has(path:only-child){fill:currentColor}
+.episode-action:not(.episode-mark)[aria-pressed=true] svg:has(path:only-child){fill:currentColor}
 .episode-detail>.episode-actions{justify-content:flex-end;margin-top:18px}
 .saved-episode-list>li{display:block}
 .saved-episode-list>li>.art{width:56px;height:56px;margin-bottom:12px}
@@ -423,7 +423,7 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .episode-actions{width:100%;align-items:center}
 .episode-actions .episode-mark{margin-right:auto;padding:0}
 .episode-body>.episode-actions{grid-column:1/-1;justify-self:stretch}
-.episode-actions .episode-mark[aria-pressed=true]{background:transparent}
-.episode-action.episode-mark[aria-pressed=true] svg{fill:none;stroke-width:3}
+.episode-action.episode-mark svg{fill:none}
+.episode-action.episode-mark[aria-pressed=true] svg{stroke-width:2.6}
 @media(max-width:400px){.saved-episode-details>.episode-controls{flex-wrap:wrap}.saved-episode-details .episode-actions{flex-basis:100%}}
-.episode-actions .episode-action[aria-pressed=true]:not(.episode-mark){background:radial-gradient(circle at center,var(--gold) 18px,transparent 18px)}
+.episode-actions .episode-action[aria-pressed=true]{background:radial-gradient(circle at center,var(--gold) 18px,transparent 18px)}
