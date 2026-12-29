@@ -27,3 +27,12 @@ test('most popular sums listening time including unfinished episodes and breaks 
   assert.equal(listeningStats({one:120,two:60,three:60}, {}, podcasts).mostPopular,'Alpha');
   assert.equal(listeningStats({one:0,missing:500}, {one:true}, podcasts).mostPopular,null);
 });
+
+test('history separates completed episodes from unfinished progress and excludes untouched entries',async()=>{
+  const {historyByStatus}=await import('../src/stats');
+  const entry=(id:string,position:number,completed:boolean)=>({episode:{id,title:id,audio:'https://example.org/audio',artwork:'',description:'',date:'',duration:100},podcast:{url:'https://example.org/rss',title:'Show',author:'',artwork:''},position,completed,updatedAt:1});
+  const history=[entry('finished',100,true),entry('started',12,false),entry('untouched',0,false),entry('marked',0,true)];
+  assert.deepEqual(historyByStatus(history,'progress').map(item=>item.episode.id),['started']);
+  assert.deepEqual(historyByStatus(history,'listened').map(item=>item.episode.id),['finished','marked']);
+  assert.equal(history.length,4);
+});

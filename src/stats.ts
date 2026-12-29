@@ -1,4 +1,4 @@
-import type { Podcast } from './types';
+import type { Podcast, ListeningHistory } from './types';
 
 export function formatListeningTime(seconds: number) {
   const totalMinutes = Math.round(seconds / 60);
@@ -25,4 +25,8 @@ export function listeningStats(progress: Record<string, number>, completed: Reco
     episodes: Object.values(completed).filter(Boolean).length,
     mostPopular,
   };
+}
+
+export function historyByStatus(history:ListeningHistory[],status:'progress'|'listened') {
+  return history.filter(entry=>status==='listened'?entry.completed:!entry.completed&&entry.position>0);
 }

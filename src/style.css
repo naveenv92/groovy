@@ -434,3 +434,5 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .episode-detail-title>.episode-play{width:48px;height:48px;flex:0 0 48px;margin:0}
 .episode-detail-title>h1{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 @media(max-width:400px){.episode-detail-title{gap:12px}}
+.your-episodes-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.history-link{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;text-decoration:underline}
