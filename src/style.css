@@ -423,5 +423,7 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .episode-actions{width:100%;align-items:center}
 .episode-actions .episode-mark{margin-right:auto;padding:0}
 .episode-body>.episode-actions{grid-column:1/-1;justify-self:stretch}
-.episode-action.episode-mark[aria-pressed=true] svg{fill:none}
+.episode-actions .episode-mark[aria-pressed=true]{background:transparent}
+.episode-action.episode-mark[aria-pressed=true] svg{fill:none;stroke-width:3}
 @media(max-width:400px){.saved-episode-details>.episode-controls{flex-wrap:wrap}.saved-episode-details .episode-actions{flex-basis:100%}}
+.episode-actions .episode-action[aria-pressed=true]:not(.episode-mark){background:radial-gradient(circle at center,var(--gold) 18px,transparent 18px)}
