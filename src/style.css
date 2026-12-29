@@ -384,7 +384,6 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .episode-action[aria-pressed=true]{color:var(--green);background:var(--gold)}
 .episode-action[aria-pressed=true] svg:has(path:only-child){fill:currentColor}
 .episode-detail>.episode-actions{justify-content:flex-end;margin-top:18px}
-.collection-description{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .saved-episode-list>li{display:block}
 .saved-episode-list>li>.art{width:56px;height:56px;margin-bottom:12px}
 .action-notice{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:40;max-width:calc(100% - 24px);padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--cream);color:var(--green);font-size:13px;pointer-events:none}
