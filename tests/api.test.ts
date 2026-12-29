@@ -410,3 +410,22 @@ test('removed episodes can be restored with their snapshot and original queue po
     assert.equal((await request('episode-lists','PUT',{kind:'queue',playback:item('x'),restorePosition:1.5},auth)).status,400);
   }finally{sqlite.close();}
 });
+
+test('Following and favorite podcast groups ignore leading English articles when alphabetizing',async()=>{
+  const {request,sqlite}=await setup();
+  try{
+    const login=await request('login','POST',{password:'alice'.repeat(10)}),auth=login.headers.get('set-cookie')!.split(';')[0];
+    const titles=['The Zebra','An Apple','A Bear','the Daily','Theory'];
+    for(const [index,title] of titles.entries()){
+      const url=`https://example.org/${index}`;
+      sqlite.prepare('INSERT INTO subscriptions VALUES(?,?,?,?,?)').run('alice',url,title,'','');
+      const playback={episode:{id:String(index),title:'Episode',audio:'https://example.org/audio.mp3',duration:10,artwork:'',description:'',date:''},podcast:{url,title,author:'',artwork:''}};
+      await request('episode-lists','PUT',{kind:'favorites',playback},auth);
+    }
+    const expected=['An Apple','A Bear','the Daily','Theory','The Zebra'];
+    const me=await (await request('me','GET',undefined,auth)).json() as any;
+    assert.deepEqual(me.subscriptions.map((p:any)=>p.title),expected);
+    const groups=await (await request('episode-lists?kind=favorites&group=podcast','GET',undefined,auth)).json() as any;
+    assert.deepEqual(groups.items.map((p:any)=>p.podcast.title),expected);
+  }finally{sqlite.close();}
+});

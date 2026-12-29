@@ -4,6 +4,10 @@ import { plainText, digest, fail, fetchLimited, fetchLimitedBytes, rasterImageTy
 export interface ApiEnv { DB: D1Database; USER_PASSWORD_HASHES?: string; PODCAST_INDEX_KEY?: string; PODCAST_INDEX_SECRET?: string }
 const json = (data: unknown, status = 200, headers = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 const cookie = (token: string, age: number, secure: boolean) => `session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? '; Secure' : ''}`;
+function podcastOrder(column:string) {
+  const title=`trim(${column})`;
+  return `CASE WHEN lower(${title}) LIKE 'the %' THEN substr(${title},5) WHEN lower(${title}) LIKE 'an %' THEN substr(${title},4) WHEN lower(${title}) LIKE 'a %' THEN substr(${title},3) ELSE ${title} END COLLATE NOCASE`;
+}
 export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<ExecutionContext, 'waitUntil'>): Promise<Response> {
   try {
     const url = new URL(request.url), path = url.pathname.slice(5), method = request.method;
@@ -92,7 +96,7 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       if(!['favorites','later','queue'].includes(kind)||query.length>100||!Number.isInteger(page)||page<1||page>100000)fail(400,'Invalid collection request.');
       const filter="user_id=? AND kind=? AND (instr(lower(json_extract(playback,'$.episode.title')),?)>0 OR instr(lower(json_extract(playback,'$.podcast.title')),?)>0)";
       const total=await db.prepare(`SELECT COUNT(*) AS count FROM episode_lists WHERE ${filter}`).bind(user,kind,query,query).first<{count:number}>();
-      const order=(group?"json_extract(playback,'$.podcast.title') COLLATE NOCASE,json_extract(playback,'$.podcast.url'),":"")+(kind==='queue'?'position ASC':'position DESC');
+      const order=(group?`${podcastOrder("json_extract(playback,'$.podcast.title')")},json_extract(playback,'$.podcast.url'),`:"")+(kind==='queue'?'position ASC':'position DESC');
       const rows=await db.prepare(`SELECT playback FROM episode_lists WHERE ${filter} ORDER BY ${order} LIMIT 25 OFFSET ?`).bind(user,kind,query,query,(page-1)*25).all();
       const groups=group?await db.prepare(`SELECT json_extract(playback,'$.podcast.url') AS url,COUNT(*) AS count FROM episode_lists WHERE ${filter} GROUP BY json_extract(playback,'$.podcast.url')`).bind(user,kind,query,query).all():{results:[]};
       return json({items:rows.results.map((r:any)=>JSON.parse(r.playback)),counts:Object.fromEntries(groups.results.map((r:any)=>[r.url,r.count])),total:total!.count,page,pageSize:25});
@@ -138,7 +142,7 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
     if (path === 'me' && method === 'GET') {
       const results = await db.batch([
         db.prepare('SELECT library_view AS libraryView,speed,skip_back AS skipBack,skip_forward AS skipForward FROM users WHERE id=?').bind(user),
-        db.prepare('SELECT url,title,author,artwork FROM subscriptions WHERE user_id=? ORDER BY title').bind(user),
+        db.prepare(`SELECT url,title,author,artwork FROM subscriptions WHERE user_id=? ORDER BY ${podcastOrder('title')},title`).bind(user),
         db.prepare('SELECT episode_id,position,playback,completed,updated FROM progress WHERE user_id=? ORDER BY updated DESC, rowid DESC').bind(user),
         db.prepare('SELECT url,speed FROM podcast_speeds WHERE user_id=?').bind(user),
         db.prepare(url.searchParams.get('compactLists')==='1'?"SELECT kind,json_object('episode',json_object('id',episode_id)) AS playback FROM episode_lists WHERE user_id=? ORDER BY position":'SELECT kind,playback FROM episode_lists WHERE user_id=? ORDER BY position').bind(user),
