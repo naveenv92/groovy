@@ -418,3 +418,5 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .toggle-setting input[type="checkbox"]:checked::before{transform:translateX(18px);background:var(--green)}
 .toggle-setting input[type="checkbox"]:focus-visible{outline:3px solid var(--green);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.toggle-setting input[type="checkbox"],.toggle-setting input[type="checkbox"]::before{transition:none}}
+.action-notice{display:flex;align-items:center;gap:16px;pointer-events:auto}
+.action-notice button{min-width:44px;min-height:44px;font-weight:700;text-decoration:underline;padding:4px;color:var(--green)}

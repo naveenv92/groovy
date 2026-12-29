@@ -392,3 +392,21 @@ test('collection pages search all entries, preserve queue order and group favori
     assert.equal((await request('episode-lists?kind=favorites&page=0','GET',undefined,auth)).status,400);
   }finally{sqlite.close();}
 });
+
+test('removed episodes can be restored with their snapshot and original queue position',async()=>{
+  const {request,sqlite}=await setup();
+  try{
+    const login=await request('login','POST',{password:'alice'.repeat(10)}),auth=login.headers.get('set-cookie')!.split(';')[0];
+    const item=(id:string)=>({episode:{id,title:id,audio:'https://example.org/audio.mp3',artwork:'',duration:100,description:'Saved description',date:''},podcast:{url:'https://example.org/rss',title:'Show',author:'',artwork:''}});
+    for(const kind of ['favorites','later','queue']){
+      for(const id of ['a','b'])await request('episode-lists','PUT',{kind,playback:item(id)},auth);
+      const deletion=await (await request('episode-lists','DELETE',{kind,id:'a'},auth)).json() as any;
+      assert.equal(deletion.removed.playback.episode.description,'Saved description');
+      assert.equal((await request('episode-lists','PUT',{kind,playback:deletion.removed.playback,restorePosition:deletion.removed.position},auth)).status,200);
+      await request('episode-lists','PUT',{kind,playback:deletion.removed.playback,restorePosition:deletion.removed.position},auth);
+      const rows=sqlite.prepare('SELECT episode_id FROM episode_lists WHERE user_id=? AND kind=? ORDER BY position').all('alice',kind);
+      assert.deepEqual(rows.map(row=>row.episode_id),['a','b']);
+    }
+    assert.equal((await request('episode-lists','PUT',{kind:'queue',playback:item('x'),restorePosition:1.5},auth)).status,400);
+  }finally{sqlite.close();}
+});

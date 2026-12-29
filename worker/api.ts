@@ -98,17 +98,29 @@ export async function handleApi(request: Request, env: ApiEnv, ctx: Pick<Executi
       return json({items:rows.results.map((r:any)=>JSON.parse(r.playback)),counts:Object.fromEntries(groups.results.map((r:any)=>[r.url,r.count])),total:total!.count,page,pageSize:25});
     }
     if (path === 'episode-lists' && ['PUT','DELETE','POST'].includes(method)) {
-      const {kind,playback,id}=await body();
+      const {kind,playback,id,restorePosition}=await body();
       if(!['favorites','later','queue'].includes(kind))fail(400,'Invalid episode list.');
       if(method==='PUT'){
         const episode=playback?.episode,podcast=playback?.podcast;
         const text=(v:unknown,max=2048)=>typeof v==='string'&&v.length<=max;
         if(!episode||!podcast||!text(episode.id,4096)||!episode.id||!text(episode.title)||!text(episode.audio)||!text(episode.artwork)||!text(podcast.url)||!text(podcast.title)||!text(podcast.author)||!text(podcast.artwork)||typeof episode.duration!=='number'||!Number.isFinite(episode.duration)||episode.duration<0)fail(400,'Invalid episode details.');
         const snapshot=JSON.stringify({episode:{id:episode.id,title:episode.title,audio:publicUrl(episode.audio),artwork:episode.artwork?publicUrl(episode.artwork):'',duration:episode.duration,description:typeof episode.description==='string'?episode.description.slice(0,4000):'',date:typeof episode.date==='string'?episode.date.slice(0,100):''},podcast:{url:publicUrl(podcast.url),title:podcast.title,author:podcast.author,artwork:podcast.artwork?publicUrl(podcast.artwork):''}});
+        if(restorePosition!==undefined){
+          if(!Number.isSafeInteger(restorePosition))fail(400,'Invalid restore position.');
+          const exists=await db.prepare('SELECT episode_id FROM episode_lists WHERE user_id=? AND kind=? AND episode_id=?').bind(user,kind,episode.id).first();
+          if(!exists)await db.batch([
+            db.prepare('UPDATE episode_lists SET position=position+1 WHERE user_id=? AND kind=? AND position>=?').bind(user,kind,restorePosition),
+            db.prepare('INSERT INTO episode_lists(user_id,kind,episode_id,playback,position) VALUES(?,?,?,?,?) ON CONFLICT(user_id,kind,episode_id) DO NOTHING').bind(user,kind,episode.id,snapshot,restorePosition),
+          ]);
+          return json({ok:true});
+        }
         await db.prepare('INSERT INTO episode_lists(user_id,kind,episode_id,playback,position) VALUES(?,?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM episode_lists WHERE user_id=? AND kind=?)) ON CONFLICT(user_id,kind,episode_id) DO NOTHING').bind(user,kind,episode.id,snapshot,user,kind).run();
       }else{
         if(typeof id!=='string'||!id||id.length>4096)fail(400,'Invalid episode.');
-        if(method==='DELETE')await db.prepare('DELETE FROM episode_lists WHERE user_id=? AND kind=? AND episode_id=?').bind(user,kind,id).run();
+        if(method==='DELETE'){
+          const removed=await db.prepare('DELETE FROM episode_lists WHERE user_id=? AND kind=? AND episode_id=? RETURNING playback,position').bind(user,kind,id).first<{playback:string;position:number}>();
+          return json({ok:true,removed:removed?{playback:JSON.parse(removed.playback),position:removed.position}:null});
+        }
         else if(kind==='queue')await db.prepare("UPDATE episode_lists SET position=(SELECT COALESCE(MIN(position),0)-1 FROM episode_lists WHERE user_id=? AND kind='queue') WHERE user_id=? AND kind='queue' AND episode_id=?").bind(user,user,id).run();
         else fail(400,'Only queued episodes can be moved.');
       }
