@@ -79,3 +79,15 @@ test('native queue advancement adopts the new episode before processing playback
   listener({id:'two',position:21,duration:100,paused:false,ended:false,buffering:false});
   assert.equal(audio.currentTime,21);
 });
+
+test('native adapter only signals playing when audio is unpaused and not buffering',()=>{
+ let listener:(state:any)=>void=()=>{};
+ const native:NativePlayer={command:async()=>{},snapshot:async()=>({item:null,position:0,playing:false}),addListener:async(_name,handler)=>{listener=handler;return {remove:async()=>{}};}};
+ const audio=createNativeAudioEngine(native);audio.configure!(item,15,30);
+ let playing=0,waiting=0;audio.addEventListener('playing',()=>playing++);audio.addEventListener('waiting',()=>waiting++);
+ const state={id:item.episode.id,position:0,duration:100,paused:true,ended:false,buffering:false};
+ listener(state);assert.equal(playing,0);
+ listener({...state,buffering:true});assert.equal(waiting,1);assert.equal(playing,0);
+ listener({...state,paused:false,buffering:true});assert.equal(playing,0);
+ listener({...state,paused:false});assert.equal(playing,1);
+});

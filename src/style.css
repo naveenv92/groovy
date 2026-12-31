@@ -440,3 +440,6 @@ html.native-ios input:not([type="range"]):not([type="checkbox"]),html.native-ios
 .history-entry strong{display:block;font:700 19px 'Fraunces',Georgia,serif}
 .history-entry small{display:block;margin-top:5px;color:var(--muted);font-size:13px}
 .history-search{display:block;width:100%;margin:20px 0}
+.play-spinner{animation:play-spinner-turn 900ms linear infinite;flex-shrink:0}
+@keyframes play-spinner-turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.play-spinner{animation-duration:1800ms}}

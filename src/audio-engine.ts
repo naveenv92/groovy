@@ -31,7 +31,8 @@ export function createNativeAudioEngine(player:NativePlayer):AudioEngine {
     if(changed)target.dispatchEvent(new Event(paused?'pause':'play'));
     if(metadata)target.dispatchEvent(new Event('loadedmetadata'));
     target.dispatchEvent(new Event('timeupdate'));
-    target.dispatchEvent(new Event(state.buffering?'waiting':'playing'));
+    if(state.buffering)target.dispatchEvent(new Event('waiting'));
+    else if(!state.paused)target.dispatchEvent(new Event('playing'));
     if(state.error)target.dispatchEvent(new Event('error'));
     if(ended)target.dispatchEvent(new Event('ended'));
   });
